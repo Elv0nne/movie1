@@ -721,7 +721,7 @@ async function onPlayerProgress({ episodeSlug, currentTime, duration, watchedBuc
     watchedBuckets
   });
 
-  if (Array.isArray(watchedBuckets) && watchedBuckets.length > 0 && duration >= 15) {
+  if (duration >= 15) {
     const res = await checkAndAwardEpisodeDcc({
       movie: movie.value,
       episode: targetEp,

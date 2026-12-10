@@ -912,8 +912,14 @@ function onTimeUpdate() {
   const cur = safeNum(video.currentTime);
   if (!video.paused && !video.seeking && lastTrackedMediaTime !== null) {
     const delta = cur - lastTrackedMediaTime;
-    if (delta > 0 && delta <= 2.5) {
-      pendingWatchedBuckets.add(Math.floor(cur / 5));
+    const rate = Math.min(2.2, Math.max(1, safeNum(video.playbackRate) || 1));
+    const maxDelta = Math.max(2.5, rate * 1.5);
+    if (delta > 0 && delta <= maxDelta) {
+      const startB = Math.floor(lastTrackedMediaTime / 5);
+      const endB = Math.floor(cur / 5);
+      for (let b = startB; b <= endB; b++) {
+        if (b >= 0) pendingWatchedBuckets.add(b);
+      }
     }
   }
   lastTrackedMediaTime = cur;
