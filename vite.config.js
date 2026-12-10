@@ -3,7 +3,10 @@ import vue from '@vitejs/plugin-vue';
 
 export default defineConfig(({ command }) => ({
   plugins: [vue()],
-  base: command === 'build' ? '/movie1/' : '/',
+  // GitHub Actions deploys to /movie1/, while Cloudflare Pages (CF_PAGES=1) deploys to /
+  base:
+    process.env.VITE_BASE ||
+    (command === 'build' && process.env.GITHUB_ACTIONS && !process.env.CF_PAGES ? '/movie1/' : '/'),
   build: {
     outDir: 'dist',
     sourcemap: false,

@@ -5,8 +5,8 @@
     <title>Đang chuyển hướng...</title>
     <script>
       (function () {
-        var base = '/movie1/';
         var path = window.location.pathname;
+        var base = path.indexOf('/movie1/') === 0 ? '/movie1/' : '/';
         var rest = path.indexOf(base) === 0 ? path.slice(base.length) : path.replace(/^\/+/, '');
         var target = base + (rest ? '#/' + rest + window.location.search : '');
         window.location.replace(target);
