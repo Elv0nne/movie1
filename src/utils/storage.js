@@ -1,11 +1,10 @@
 import { ref, computed } from 'vue';
+import { supabase } from '../api/supabase';
 
-const USERS_KEY = 'movie47_users_v1';
-const SESSION_KEY = 'movie47_session_v1';
 const PREFS_KEY = 'movie47_player_prefs_v1';
-
-const LEGACY_FAVORITES_KEY = 'movie47_favorites_v1';
-const LEGACY_HISTORY_KEY = 'movie47_history_v1';
+const GUEST_FAVORITES_KEY = 'movie47_guest_favorites_v1';
+const GUEST_HISTORY_KEY = 'movie47_guest_history_v1';
+const GUEST_STATUSES_KEY = 'movie47_guest_statuses_v1';
 
 export const WATCH_STATUSES = [
   { key: 'watching', label: 'Đang xem', icon: 'play_circle', color: '#3b82f6' },
@@ -43,51 +42,13 @@ function writeJson(key, value) {
   }
 }
 
-function simpleHash(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0).toString(16);
-}
+const currentUserState = ref(null);
+const authInitialized = ref(false);
+const syncingCloud = ref(false);
 
-function userDataKey(userId, suffix) {
-  return `movie47_${userId || 'guest'}_${suffix}_v1`;
-}
-
-const usersState = ref(readJson(USERS_KEY, []));
-const sessionState = ref(readJson(SESSION_KEY, null));
-
-const activeUserId = computed(() => sessionState.value?.userId || 'guest');
-
-function loadFavoritesFor(uid) {
-  const key = userDataKey(uid, 'favorites');
-  const existing = readJson(key, null);
-  if (existing) return existing;
-  if (uid === 'guest') {
-    return readJson(LEGACY_FAVORITES_KEY, []);
-  }
-  return [];
-}
-
-function loadHistoryFor(uid) {
-  const key = userDataKey(uid, 'history');
-  const existing = readJson(key, null);
-  if (existing) return existing;
-  if (uid === 'guest') {
-    return readJson(LEGACY_HISTORY_KEY, []);
-  }
-  return [];
-}
-
-function loadStatusListFor(uid) {
-  return readJson(userDataKey(uid, 'statuses'), []);
-}
-
-const favoritesState = ref(loadFavoritesFor(activeUserId.value));
-const historyState = ref(loadHistoryFor(activeUserId.value));
-const statusListState = ref(loadStatusListFor(activeUserId.value));
+const favoritesState = ref(readJson(GUEST_FAVORITES_KEY, []));
+const historyState = ref(readJson(GUEST_HISTORY_KEY, []));
+const statusListState = ref(readJson(GUEST_STATUSES_KEY, []));
 
 const prefsState = ref(
   readJson(PREFS_KEY, {
@@ -98,25 +59,6 @@ const prefsState = ref(
     preferredMode: 'hls'
   })
 );
-
-function syncUserBuckets() {
-  const uid = activeUserId.value;
-  favoritesState.value = loadFavoritesFor(uid);
-  historyState.value = loadHistoryFor(uid);
-  statusListState.value = loadStatusListFor(uid);
-}
-
-function persistFavorites() {
-  writeJson(userDataKey(activeUserId.value, 'favorites'), favoritesState.value);
-}
-
-function persistHistory() {
-  writeJson(userDataKey(activeUserId.value, 'history'), historyState.value);
-}
-
-function persistStatuses() {
-  writeJson(userDataKey(activeUserId.value, 'statuses'), statusListState.value);
-}
 
 function pickMovieSummary(movie) {
   return {
@@ -137,13 +79,237 @@ function pickMovieSummary(movie) {
   };
 }
 
+function persistGuestBuckets() {
+  if (currentUserState.value) return;
+  writeJson(GUEST_FAVORITES_KEY, favoritesState.value);
+  writeJson(GUEST_HISTORY_KEY, historyState.value);
+  writeJson(GUEST_STATUSES_KEY, statusListState.value);
+}
+
+function mapAuthError(err) {
+  const msg = String(err?.message || '').toLowerCase();
+  if (msg.includes('invalid login credentials')) return 'Email hoặc mật khẩu không đúng.';
+  if (msg.includes('email not confirmed')) return 'Email chưa được xác thực. Vui lòng kiểm tra hộp thư của bạn.';
+  if (msg.includes('user already registered') || msg.includes('already been registered')) {
+    return 'Email này đã được đăng ký.';
+  }
+  if (msg.includes('password should be at least')) return 'Mật khẩu phải có ít nhất 6 ký tự.';
+  if (msg.includes('rate limit')) return 'Thao tác quá nhanh. Vui lòng thử lại sau giây lát.';
+  return err?.message || 'Đã xảy ra lỗi xác thực.';
+}
+
+async function ensureProfileRow(user, fallbackName) {
+  const { data: existing } = await supabase
+    .from('movie_profiles')
+    .select('*')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (existing) return existing;
+
+  const displayName =
+    fallbackName ||
+    user.user_metadata?.display_name ||
+    user.email?.split('@')[0] ||
+    'Thành viên';
+
+  const { data: inserted, error } = await supabase
+    .from('movie_profiles')
+    .upsert({
+      id: user.id,
+      display_name: displayName,
+      avatar: AVATAR_PRESETS[0],
+      bio: 'Thành viên yêu thích phim tại Movie47'
+    })
+    .select()
+    .single();
+
+  if (error) {
+    return {
+      id: user.id,
+      display_name: displayName,
+      avatar: AVATAR_PRESETS[0],
+      bio: 'Thành viên yêu thích phim tại Movie47',
+      created_at: user.created_at
+    };
+  }
+  return inserted;
+}
+
+async function loadCloudData(user, fallbackName) {
+  if (!user) return;
+  syncingCloud.value = true;
+  try {
+    const profile = await ensureProfileRow(user, fallbackName);
+    currentUserState.value = {
+      id: user.id,
+      email: user.email,
+      name: profile.display_name,
+      avatar: profile.avatar || AVATAR_PRESETS[0],
+      bio: profile.bio || '',
+      createdAt: profile.created_at || user.created_at
+    };
+
+    const [libRes, histRes] = await Promise.all([
+      supabase
+        .from('movie_library')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false }),
+      supabase
+        .from('movie_history')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('watched_at', { ascending: false })
+    ]);
+
+    if (!libRes.error && Array.isArray(libRes.data)) {
+      const favs = [];
+      const stats = [];
+      for (const row of libRes.data) {
+        const base = { ...(row.movie_data || {}), slug: row.slug };
+        if (row.is_favorite) {
+          favs.push({ ...base, addedAt: new Date(row.updated_at).getTime() });
+        }
+        if (row.watch_status) {
+          stats.push({ ...base, status: row.watch_status, updatedAt: new Date(row.updated_at).getTime() });
+        }
+      }
+      favoritesState.value = favs;
+      statusListState.value = stats;
+    }
+
+    if (!histRes.error && Array.isArray(histRes.data)) {
+      historyState.value = histRes.data.map((row) => ({
+        ...(row.movie_data || {}),
+        slug: row.slug,
+        episodeSlug: row.episode_slug,
+        episodeName: row.episode_name,
+        serverIndex: row.server_index,
+        serverName: row.server_name,
+        currentTime: row.playback_time,
+        duration: row.duration,
+        watchedEpisodes: Array.isArray(row.watched_episodes) ? row.watched_episodes : [],
+        episodeTimes: row.episode_times || {},
+        watchedAt: new Date(row.watched_at).getTime()
+      }));
+    }
+  } finally {
+    syncingCloud.value = false;
+  }
+}
+
+async function migrateGuestToCloud(userId) {
+  const guestFavs = readJson(GUEST_FAVORITES_KEY, []);
+  const guestStats = readJson(GUEST_STATUSES_KEY, []);
+  const guestHist = readJson(GUEST_HISTORY_KEY, []);
+
+  if (guestFavs.length || guestStats.length) {
+    const bySlug = new Map();
+    for (const f of guestFavs) {
+      bySlug.set(f.slug, {
+        user_id: userId,
+        slug: f.slug,
+        is_favorite: true,
+        watch_status: '',
+        movie_data: pickMovieSummary(f)
+      });
+    }
+    for (const s of guestStats) {
+      const cur = bySlug.get(s.slug) || {
+        user_id: userId,
+        slug: s.slug,
+        is_favorite: false,
+        watch_status: '',
+        movie_data: pickMovieSummary(s)
+      };
+      cur.watch_status = s.status;
+      bySlug.set(s.slug, cur);
+    }
+    if (bySlug.size > 0) {
+      await supabase
+        .from('movie_library')
+        .upsert(Array.from(bySlug.values()), { onConflict: 'user_id,slug' });
+    }
+  }
+
+  if (guestHist.length) {
+    const rows = guestHist.slice(0, 50).map((h) => ({
+      user_id: userId,
+      slug: h.slug,
+      episode_slug: h.episodeSlug || '',
+      episode_name: h.episodeName || '',
+      server_index: h.serverIndex || 0,
+      server_name: h.serverName || '',
+      playback_time: h.currentTime || 0,
+      duration: h.duration || 0,
+      watched_episodes: h.watchedEpisodes || [],
+      episode_times: h.episodeTimes || {},
+      movie_data: pickMovieSummary(h),
+      watched_at: new Date(h.watchedAt || Date.now()).toISOString()
+    }));
+    await supabase.from('movie_history').upsert(rows, { onConflict: 'user_id,slug' });
+  }
+}
+
+async function syncLibraryRow(slug, movie) {
+  const user = currentUserState.value;
+  if (!user || !slug) return;
+  const favItem = favoritesState.value.find((m) => m.slug === slug);
+  const statusItem = statusListState.value.find((m) => m.slug === slug);
+  const isFav = Boolean(favItem);
+  const watchStatus = statusItem?.status || '';
+
+  if (!isFav && !watchStatus) {
+    await supabase.from('movie_library').delete().eq('user_id', user.id).eq('slug', slug);
+    return;
+  }
+
+  const summary = pickMovieSummary(movie || favItem || statusItem || { slug });
+  await supabase.from('movie_library').upsert(
+    {
+      user_id: user.id,
+      slug,
+      is_favorite: isFav,
+      watch_status: watchStatus,
+      movie_data: summary,
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: 'user_id,slug' }
+  );
+}
+
+let initPromise = null;
+
+export function initAuth() {
+  if (initPromise) return initPromise;
+  initPromise = (async () => {
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (data?.session?.user) {
+        await loadCloudData(data.session.user);
+      }
+    } catch {
+      // fallback to guest local state
+    } finally {
+      authInitialized.value = true;
+    }
+
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || !session?.user) {
+        currentUserState.value = null;
+        favoritesState.value = readJson(GUEST_FAVORITES_KEY, []);
+        historyState.value = readJson(GUEST_HISTORY_KEY, []);
+        statusListState.value = readJson(GUEST_STATUSES_KEY, []);
+      }
+    });
+  })();
+  return initPromise;
+}
+
 export function useLibraryStore() {
-  const currentUser = computed(() => {
-    const uid = sessionState.value?.userId;
-    if (!uid) return null;
-    return usersState.value.find((u) => u.id === uid) || null;
-  });
-  const isAuthenticated = computed(() => Boolean(currentUser.value));
+  const currentUser = computed(() => currentUserState.value);
+  const isAuthenticated = computed(() => Boolean(currentUserState.value));
 
   const favorites = computed(() => favoritesState.value);
   const history = computed(() => historyState.value);
@@ -154,7 +320,7 @@ export function useLibraryStore() {
     historyState.value.reduce((acc, item) => acc + (item.watchedEpisodes?.length || 1), 0)
   );
 
-  function register({ name, email, password }) {
+  async function register({ name, email, password }) {
     const cleanName = String(name || '').trim();
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanPassword = String(password || '');
@@ -168,88 +334,89 @@ export function useLibraryStore() {
     if (cleanPassword.length < 6) {
       throw new Error('Mật khẩu phải có ít nhất 6 ký tự.');
     }
-    if (usersState.value.some((u) => u.email === cleanEmail)) {
-      throw new Error('Email này đã được đăng ký.');
+
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password: cleanPassword,
+      options: {
+        data: { display_name: cleanName }
+      }
+    });
+
+    if (error) {
+      throw new Error(mapAuthError(error));
     }
 
-    const newUser = {
-      id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      name: cleanName,
-      email: cleanEmail,
-      passwordHash: simpleHash(cleanPassword),
-      avatar: AVATAR_PRESETS[usersState.value.length % AVATAR_PRESETS.length],
-      bio: 'Thành viên yêu thích phim tại Movie47',
-      createdAt: Date.now()
-    };
+    if (data?.session && data?.user) {
+      await ensureProfileRow(data.user, cleanName);
+      await migrateGuestToCloud(data.user.id);
+      await loadCloudData(data.user, cleanName);
+      return { user: currentUserState.value, needsEmailConfirm: false };
+    }
 
-    // Migrate guest favorites/history into newly created account if empty
-    const guestFavs = loadFavoritesFor('guest');
-    const guestHist = loadHistoryFor('guest');
-    const guestStat = loadStatusListFor('guest');
-
-    usersState.value.push(newUser);
-    writeJson(USERS_KEY, usersState.value);
-
-    sessionState.value = { userId: newUser.id };
-    writeJson(SESSION_KEY, sessionState.value);
-
-    if (guestFavs.length) writeJson(userDataKey(newUser.id, 'favorites'), guestFavs);
-    if (guestHist.length) writeJson(userDataKey(newUser.id, 'history'), guestHist);
-    if (guestStat.length) writeJson(userDataKey(newUser.id, 'statuses'), guestStat);
-
-    syncUserBuckets();
-    return newUser;
+    return { user: data?.user || null, needsEmailConfirm: true };
   }
 
-  function login({ email, password }) {
+  async function login({ email, password }) {
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanPassword = String(password || '');
-    const user = usersState.value.find((u) => u.email === cleanEmail);
-    if (!user || user.passwordHash !== simpleHash(cleanPassword)) {
-      throw new Error('Email hoặc mật khẩu không đúng.');
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password: cleanPassword
+    });
+    if (error) {
+      throw new Error(mapAuthError(error));
     }
-    sessionState.value = { userId: user.id };
-    writeJson(SESSION_KEY, sessionState.value);
-    syncUserBuckets();
-    return user;
+    if (data?.user) {
+      await loadCloudData(data.user);
+    }
+    return currentUserState.value;
   }
 
-  function logout() {
-    sessionState.value = null;
-    localStorage.removeItem(SESSION_KEY);
-    syncUserBuckets();
+  async function logout() {
+    await supabase.auth.signOut();
+    currentUserState.value = null;
+    favoritesState.value = readJson(GUEST_FAVORITES_KEY, []);
+    historyState.value = readJson(GUEST_HISTORY_KEY, []);
+    statusListState.value = readJson(GUEST_STATUSES_KEY, []);
   }
 
-  function updateProfile({ name, bio, avatar }) {
-    if (!currentUser.value) throw new Error('Bạn chưa đăng nhập.');
+  async function updateProfile({ name, bio, avatar }) {
+    if (!currentUserState.value) throw new Error('Bạn chưa đăng nhập.');
     const cleanName = String(name || '').trim();
     if (cleanName.length < 2) throw new Error('Tên hiển thị phải có ít nhất 2 ký tự.');
-    const idx = usersState.value.findIndex((u) => u.id === currentUser.value.id);
-    if (idx === -1) return;
-    usersState.value[idx] = {
-      ...usersState.value[idx],
+    const nextAvatar = avatar || currentUserState.value.avatar;
+    const nextBio = String(bio ?? currentUserState.value.bio).trim();
+
+    const { error } = await supabase
+      .from('movie_profiles')
+      .update({
+        display_name: cleanName,
+        bio: nextBio,
+        avatar: nextAvatar,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', currentUserState.value.id);
+
+    if (error) throw new Error(error.message);
+
+    currentUserState.value = {
+      ...currentUserState.value,
       name: cleanName,
-      bio: String(bio ?? usersState.value[idx].bio).trim(),
-      avatar: avatar || usersState.value[idx].avatar
+      bio: nextBio,
+      avatar: nextAvatar
     };
-    writeJson(USERS_KEY, usersState.value);
   }
 
-  function changePassword({ currentPassword, newPassword }) {
-    if (!currentUser.value) throw new Error('Bạn chưa đăng nhập.');
-    if (currentUser.value.passwordHash !== simpleHash(String(currentPassword || ''))) {
-      throw new Error('Mật khẩu hiện tại không đúng.');
-    }
+  async function changePassword({ newPassword }) {
+    if (!currentUserState.value) throw new Error('Bạn chưa đăng nhập.');
     if (String(newPassword || '').length < 6) {
       throw new Error('Mật khẩu mới phải có ít nhất 6 ký tự.');
     }
-    const idx = usersState.value.findIndex((u) => u.id === currentUser.value.id);
-    if (idx === -1) return;
-    usersState.value[idx] = {
-      ...usersState.value[idx],
-      passwordHash: simpleHash(String(newPassword))
-    };
-    writeJson(USERS_KEY, usersState.value);
+    const { error } = await supabase.auth.updateUser({
+      password: String(newPassword)
+    });
+    if (error) throw new Error(mapAuthError(error));
   }
 
   function isFavorite(slug) {
@@ -259,22 +426,25 @@ export function useLibraryStore() {
   function toggleFavorite(movie) {
     if (!movie?.slug) return false;
     const idx = favoritesState.value.findIndex((m) => m.slug === movie.slug);
+    let added = false;
     if (idx !== -1) {
       favoritesState.value.splice(idx, 1);
-      persistFavorites();
-      return false;
+    } else {
+      favoritesState.value.unshift({
+        ...pickMovieSummary(movie),
+        addedAt: Date.now()
+      });
+      added = true;
     }
-    favoritesState.value.unshift({
-      ...pickMovieSummary(movie),
-      addedAt: Date.now()
-    });
-    persistFavorites();
-    return true;
+    persistGuestBuckets();
+    syncLibraryRow(movie.slug, movie);
+    return added;
   }
 
   function removeFavorite(slug) {
     favoritesState.value = favoritesState.value.filter((m) => m.slug !== slug);
-    persistFavorites();
+    persistGuestBuckets();
+    syncLibraryRow(slug);
   }
 
   function getMovieStatus(slug) {
@@ -291,12 +461,14 @@ export function useLibraryStore() {
         updatedAt: Date.now()
       });
     }
-    persistStatuses();
+    persistGuestBuckets();
+    syncLibraryRow(movie.slug, movie);
   }
 
   function removeStatusItem(slug) {
     statusListState.value = statusListState.value.filter((m) => m.slug !== slug);
-    persistStatuses();
+    persistGuestBuckets();
+    syncLibraryRow(slug);
   }
 
   function getMoviesByStatus(status) {
@@ -322,15 +494,17 @@ export function useLibraryStore() {
       };
     }
 
+    const summary = pickMovieSummary(movie);
+    const watchedEpsArr = Array.from(watchedEpisodes);
     const entry = {
-      ...pickMovieSummary(movie),
+      ...summary,
       episodeName: episode.name || episode.slug,
       episodeSlug: episode.slug,
       serverIndex,
       serverName,
       currentTime: safeCurrentTime,
       duration: safeDuration,
-      watchedEpisodes: Array.from(watchedEpisodes),
+      watchedEpisodes: watchedEpsArr,
       episodeTimes,
       watchedAt: Date.now()
     };
@@ -342,7 +516,30 @@ export function useLibraryStore() {
     if (historyState.value.length > 100) {
       historyState.value = historyState.value.slice(0, 100);
     }
-    persistHistory();
+    persistGuestBuckets();
+
+    if (currentUserState.value) {
+      supabase
+        .from('movie_history')
+        .upsert(
+          {
+            user_id: currentUserState.value.id,
+            slug: movie.slug,
+            episode_slug: entry.episodeSlug,
+            episode_name: entry.episodeName,
+            server_index: serverIndex,
+            server_name: serverName,
+            playback_time: safeCurrentTime,
+            duration: safeDuration,
+            watched_episodes: watchedEpsArr,
+            episode_times: episodeTimes,
+            movie_data: summary,
+            watched_at: new Date().toISOString()
+          },
+          { onConflict: 'user_id,slug' }
+        )
+        .then(() => {});
+    }
   }
 
   function getMovieProgress(slug) {
@@ -361,17 +558,34 @@ export function useLibraryStore() {
 
   function removeHistoryItem(slug) {
     historyState.value = historyState.value.filter((item) => item.slug !== slug);
-    persistHistory();
+    persistGuestBuckets();
+    if (currentUserState.value) {
+      supabase
+        .from('movie_history')
+        .delete()
+        .eq('user_id', currentUserState.value.id)
+        .eq('slug', slug)
+        .then(() => {});
+    }
   }
 
   function clearHistory() {
     historyState.value = [];
-    persistHistory();
+    persistGuestBuckets();
+    if (currentUserState.value) {
+      supabase.from('movie_history').delete().eq('user_id', currentUserState.value.id).then(() => {});
+    }
   }
 
   function clearFavorites() {
+    const prevFavs = [...favoritesState.value];
     favoritesState.value = [];
-    persistFavorites();
+    persistGuestBuckets();
+    if (currentUserState.value) {
+      for (const item of prevFavs) {
+        syncLibraryRow(item.slug);
+      }
+    }
   }
 
   function updatePrefs(partial) {
@@ -382,6 +596,8 @@ export function useLibraryStore() {
   return {
     currentUser,
     isAuthenticated,
+    authInitialized,
+    syncingCloud,
     favorites,
     history,
     statusList,

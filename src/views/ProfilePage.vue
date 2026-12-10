@@ -336,10 +336,6 @@
         <form class="modal-body" style="display: flex; flex-direction: column; gap: 14px" @submit.prevent="savePassword">
           <div v-if="modalError" style="color: #fca5a5; font-size: 0.85rem">{{ modalError }}</div>
           <div>
-            <label class="filter-label">Mật khẩu hiện tại</label>
-            <input v-model="pwForm.current" type="password" class="filter-select" required />
-          </div>
-          <div>
             <label class="filter-label">Mật khẩu mới (tối thiểu 6 ký tự)</label>
             <input v-model="pwForm.next" type="password" class="filter-select" required />
           </div>
@@ -451,9 +447,13 @@ function openAvatarModal() {
   showAvatarModal.value = true;
 }
 
-function saveAvatar() {
-  updateProfile({ name: currentUser.value.name, bio: currentUser.value.bio, avatar: selectedAvatar.value });
-  showAvatarModal.value = false;
+async function saveAvatar() {
+  try {
+    await updateProfile({ name: currentUser.value.name, bio: currentUser.value.bio, avatar: selectedAvatar.value });
+    showAvatarModal.value = false;
+  } catch (err) {
+    modalError.value = err.message;
+  }
 }
 
 function openEditProfile() {
@@ -463,10 +463,10 @@ function openEditProfile() {
   showEditModal.value = true;
 }
 
-function saveProfile() {
+async function saveProfile() {
   modalError.value = '';
   try {
-    updateProfile({ name: editForm.name, bio: editForm.bio });
+    await updateProfile({ name: editForm.name, bio: editForm.bio });
     showEditModal.value = false;
   } catch (err) {
     modalError.value = err.message;
@@ -481,22 +481,22 @@ function openPasswordModal() {
   showPasswordModal.value = true;
 }
 
-function savePassword() {
+async function savePassword() {
   modalError.value = '';
   if (pwForm.next !== pwForm.confirm) {
     modalError.value = 'Mật khẩu xác nhận không khớp.';
     return;
   }
   try {
-    changePassword({ currentPassword: pwForm.current, newPassword: pwForm.next });
+    await changePassword({ newPassword: pwForm.next });
     showPasswordModal.value = false;
   } catch (err) {
     modalError.value = err.message;
   }
 }
 
-function handleLogout() {
-  logout();
+async function handleLogout() {
+  await logout();
   router.push('/');
 }
 

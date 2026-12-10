@@ -57,6 +57,26 @@
       </div>
 
       <div class="modal-body" style="padding: 24px">
+        <!-- INFO / SUCCESS BANNER -->
+        <div
+          v-if="infoMsg"
+          style="
+            background: rgba(34, 197, 94, 0.14);
+            border: 1px solid rgba(34, 197, 94, 0.45);
+            color: #86efac;
+            border-radius: 8px;
+            padding: 10px 12px;
+            font-size: 0.86rem;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+          "
+        >
+          <span class="material-icons" style="font-size: 18px">check_circle</span>
+          <span>{{ infoMsg }}</span>
+        </div>
+
         <!-- ERROR BANNER -->
         <div
           v-if="errorMsg"
@@ -124,9 +144,9 @@
             </div>
           </div>
 
-          <button type="submit" class="btn-primary-watch" style="justify-content: center; margin-top: 4px">
+          <button type="submit" class="btn-primary-watch" :disabled="submitting" style="justify-content: center; margin-top: 4px">
             <i class="fas fa-sign-in-alt"></i>
-            <span>Đăng nhập</span>
+            <span>{{ submitting ? 'Đang đăng nhập...' : 'Đăng nhập' }}</span>
           </button>
         </form>
 
@@ -201,9 +221,9 @@
             />
           </div>
 
-          <button type="submit" class="btn-primary-watch" style="justify-content: center; margin-top: 4px">
+          <button type="submit" class="btn-primary-watch" :disabled="submitting" style="justify-content: center; margin-top: 4px">
             <i class="fas fa-user-plus"></i>
-            <span>Tạo tài khoản</span>
+            <span>{{ submitting ? 'Đang tạo tài khoản...' : 'Tạo tài khoản' }}</span>
           </button>
         </form>
 
@@ -250,7 +270,9 @@ const { login, register } = useLibraryStore();
 
 const activeTab = ref(route.path.includes('register') ? 'register' : 'login');
 const showPassword = ref(false);
+const submitting = ref(false);
 const errorMsg = ref('');
+const infoMsg = ref('');
 
 const loginForm = reactive({
   email: '',
@@ -275,6 +297,7 @@ watch(
 function switchTab(tab) {
   activeTab.value = tab;
   errorMsg.value = '';
+  infoMsg.value = '';
   router.replace(tab === 'register' ? '/auth/register' : '/auth/login');
 }
 
@@ -287,31 +310,44 @@ function redirectAfterAuth() {
   }
 }
 
-function handleLogin() {
+async function handleLogin() {
   errorMsg.value = '';
+  infoMsg.value = '';
+  submitting.value = true;
   try {
-    login({ email: loginForm.email, password: loginForm.password });
+    await login({ email: loginForm.email, password: loginForm.password });
     redirectAfterAuth();
   } catch (err) {
     errorMsg.value = err.message || 'Đăng nhập thất bại.';
+  } finally {
+    submitting.value = false;
   }
 }
 
-function handleRegister() {
+async function handleRegister() {
   errorMsg.value = '';
+  infoMsg.value = '';
   if (regForm.password !== regForm.confirmPassword) {
     errorMsg.value = 'Mật khẩu xác nhận không khớp.';
     return;
   }
+  submitting.value = true;
   try {
-    register({
+    const res = await register({
       name: regForm.name,
       email: regForm.email,
       password: regForm.password
     });
-    redirectAfterAuth();
+    if (res?.needsEmailConfirm) {
+      infoMsg.value = 'Đăng ký thành công! Vui lòng kiểm tra email để xác thực tài khoản trước khi đăng nhập.';
+      activeTab.value = 'login';
+    } else {
+      redirectAfterAuth();
+    }
   } catch (err) {
     errorMsg.value = err.message || 'Đăng ký thất bại.';
+  } finally {
+    submitting.value = false;
   }
 }
 </script>

@@ -44,6 +44,7 @@ import AppFooter from './components/AppFooter.vue';
 import GenreModal from './components/GenreModal.vue';
 import FilterModal from './components/FilterModal.vue';
 import { getCategories, getCountries } from './api/kkphim';
+import { initAuth } from './utils/storage';
 
 const drawerOpen = ref(false);
 const genreModalOpen = ref(false);
@@ -52,6 +53,7 @@ const categories = ref([]);
 const countries = ref([]);
 
 onMounted(async () => {
+  initAuth();
   const [catsRes, ctryRes] = await Promise.allSettled([getCategories(), getCountries()]);
   if (catsRes.status === 'fulfilled' && Array.isArray(catsRes.value)) {
     categories.value = catsRes.value;
