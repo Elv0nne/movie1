@@ -38,10 +38,12 @@
           <div class="player-section">
             <VideoPlayer
               v-if="currentEpisode"
+              :key="`${movie.slug}-${currentEpisode.slug}-${activeServerIndex}`"
               :m3u8-url="currentEpisode.link_m3u8"
               :embed-url="currentEpisode.link_embed"
               :mode="playerMode"
               :title="`${movie.name} - ${currentEpisode.name}`"
+              :episode-slug="currentEpisode.slug"
               :resume-time="savedResumeTime"
               :has-next="Boolean(nextEpisode)"
               :next-episode-name="nextEpisode?.name || ''"
@@ -688,17 +690,37 @@ function goToEpisode(ep) {
   });
 }
 
-function onPlayerProgress({ currentTime, duration }) {
+function onPlayerProgress({ episodeSlug, currentTime, duration }) {
   if (!movie.value || !currentEpisode.value) return;
+  const targetEp =
+    (episodeSlug && currentServerEpisodes.value.find((e) => e.slug === episodeSlug)) ||
+    currentEpisode.value;
   saveWatchProgress({
     movie: movie.value,
-    episode: currentEpisode.value,
+    episode: targetEp,
     serverIndex: activeServerIndex.value,
     serverName: currentServer.value?.server_name || '',
     currentTime,
     duration
   });
 }
+
+watch(
+  [movie, currentEpisode],
+  ([m, ep]) => {
+    if (!m || !ep) return;
+    const saved = getEpisodeTime(m.slug, ep.slug);
+    saveWatchProgress({
+      movie: m,
+      episode: ep,
+      serverIndex: activeServerIndex.value,
+      serverName: currentServer.value?.server_name || '',
+      currentTime: saved?.currentTime || 0,
+      duration: saved?.duration || 0
+    });
+  },
+  { immediate: true }
+);
 
 function onPlayerEnded() {
   if (autoNext.value && nextEpisode.value) {

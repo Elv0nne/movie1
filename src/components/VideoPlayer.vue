@@ -435,6 +435,7 @@ const props = defineProps({
   embedUrl: { type: String, default: '' },
   mode: { type: String, default: 'hls' },
   title: { type: String, default: '' },
+  episodeSlug: { type: String, default: '' },
   resumeTime: { type: Number, default: 0 },
   hasNext: { type: Boolean, default: false },
   nextEpisodeName: { type: String, default: '' },
@@ -900,7 +901,11 @@ function onTimeUpdate() {
   const now = Date.now();
   if (now - lastEmitTime > 4000) {
     lastEmitTime = now;
-    emit('progress', { currentTime: currentTime.value, duration: duration.value });
+    emit('progress', {
+      episodeSlug: props.episodeSlug,
+      currentTime: currentTime.value,
+      duration: duration.value
+    });
   }
 }
 
@@ -915,6 +920,7 @@ function onPause() {
   controlsVisible.value = true;
   if (videoRef.value) {
     emit('progress', {
+      episodeSlug: props.episodeSlug,
       currentTime: safeNum(videoRef.value.currentTime),
       duration: safeNum(videoRef.value.duration)
     });
@@ -1009,6 +1015,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (videoRef.value && safeNum(videoRef.value.currentTime) > 0) {
     emit('progress', {
+      episodeSlug: props.episodeSlug,
       currentTime: safeNum(videoRef.value.currentTime),
       duration: safeNum(videoRef.value.duration)
     });
