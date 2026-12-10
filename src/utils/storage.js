@@ -85,11 +85,21 @@ const syncingCloud = ref(false);
 const favoritesState = ref(readJson(GUEST_FAVORITES_KEY, []));
 const historyState = ref(readJson(GUEST_HISTORY_KEY, []));
 const statusListState = ref(readJson(GUEST_STATUSES_KEY, []));
-const guestDccInitial = readJson(GUEST_DCC_KEY, { totalDcc: 0, transactions: [] });
+const guestDccInitial = readJson(GUEST_DCC_KEY, { totalDcc: 0, transactions: [], rewardedEpisodes: [] });
 const totalDccState = ref(Number(guestDccInitial?.totalDcc || 0));
 const dccTransactionsState = ref(
   Array.isArray(guestDccInitial?.transactions) ? guestDccInitial.transactions : []
 );
+const dccRewardedEpisodesState = ref(
+  Array.isArray(guestDccInitial?.rewardedEpisodes) ? guestDccInitial.rewardedEpisodes : []
+);
+
+function normalizeEpisodeKey(episode) {
+  const raw = `${episode?.slug || ''} ${episode?.name || ''}`;
+  const match = raw.match(/\d+/);
+  if (match) return `ep-${Number(match[0])}`;
+  return String(episode?.slug || '').trim().toLowerCase();
+}
 
 const prefsState = ref(
   readJson(PREFS_KEY, {
@@ -127,7 +137,8 @@ function persistGuestBuckets() {
   writeJson(GUEST_STATUSES_KEY, statusListState.value);
   writeJson(GUEST_DCC_KEY, {
     totalDcc: totalDccState.value,
-    transactions: dccTransactionsState.value
+    transactions: dccTransactionsState.value,
+    rewardedEpisodes: dccRewardedEpisodesState.value
   });
 }
 
@@ -197,6 +208,9 @@ async function loadCloudData(user, fallbackName) {
     totalDccState.value = Number(profile.total_dcc || 0);
     dccTransactionsState.value = Array.isArray(profile.dcc_transactions)
       ? profile.dcc_transactions
+      : [];
+    dccRewardedEpisodesState.value = Array.isArray(profile.dcc_rewarded_episodes)
+      ? profile.dcc_rewarded_episodes
       : [];
 
     const [libRes, histRes] = await Promise.all([
@@ -350,9 +364,10 @@ export function initAuth() {
         favoritesState.value = readJson(GUEST_FAVORITES_KEY, []);
         historyState.value = readJson(GUEST_HISTORY_KEY, []);
         statusListState.value = readJson(GUEST_STATUSES_KEY, []);
-        const gDcc = readJson(GUEST_DCC_KEY, { totalDcc: 0, transactions: [] });
+        const gDcc = readJson(GUEST_DCC_KEY, { totalDcc: 0, transactions: [], rewardedEpisodes: [] });
         totalDccState.value = Number(gDcc?.totalDcc || 0);
         dccTransactionsState.value = Array.isArray(gDcc?.transactions) ? gDcc.transactions : [];
+        dccRewardedEpisodesState.value = Array.isArray(gDcc?.rewardedEpisodes) ? gDcc.rewardedEpisodes : [];
       }
     });
   })();
@@ -476,9 +491,10 @@ export function useLibraryStore() {
     favoritesState.value = readJson(GUEST_FAVORITES_KEY, []);
     historyState.value = readJson(GUEST_HISTORY_KEY, []);
     statusListState.value = readJson(GUEST_STATUSES_KEY, []);
-    const gDcc = readJson(GUEST_DCC_KEY, { totalDcc: 0, transactions: [] });
+    const gDcc = readJson(GUEST_DCC_KEY, { totalDcc: 0, transactions: [], rewardedEpisodes: [] });
     totalDccState.value = Number(gDcc?.totalDcc || 0);
     dccTransactionsState.value = Array.isArray(gDcc?.transactions) ? gDcc.transactions : [];
+    dccRewardedEpisodesState.value = Array.isArray(gDcc?.rewardedEpisodes) ? gDcc.rewardedEpisodes : [];
   }
 
   async function updateProfile({ name, bio, avatar }) {
@@ -575,7 +591,15 @@ export function useLibraryStore() {
     return statusListState.value.filter((m) => m.status === status);
   }
 
-  function saveWatchProgress({ movie, episode, serverIndex = 0, serverName = '', currentTime = 0, duration = 0 }) {
+  function saveWatchProgress({
+    movie,
+    episode,
+    serverIndex = 0,
+    serverName = '',
+    currentTime = 0,
+    duration = 0,
+    watchedBuckets = []
+  }) {
     if (!movie?.slug || !episode?.slug) return;
     const idx = historyState.value.findIndex((item) => item.slug === movie.slug);
     const existing = idx !== -1 ? historyState.value[idx] : null;
@@ -592,6 +616,19 @@ export function useLibraryStore() {
         currentTime: safeCurrentTime,
         duration: safeDuration
       };
+    }
+
+    const epKey = normalizeEpisodeKey(episode);
+    const prevBucketsMap = { ...(existing?.episodeTimes?._dccBuckets || {}) };
+    if (Array.isArray(watchedBuckets) && watchedBuckets.length > 0) {
+      const merged = new Set(Array.isArray(prevBucketsMap[epKey]) ? prevBucketsMap[epKey] : []);
+      for (const b of watchedBuckets) {
+        if (Number.isInteger(b) && b >= 0) merged.add(b);
+      }
+      prevBucketsMap[epKey] = Array.from(merged);
+    }
+    if (Object.keys(prevBucketsMap).length > 0) {
+      episodeTimes._dccBuckets = prevBucketsMap;
     }
 
     const summary = pickMovieSummary(movie);
@@ -736,21 +773,53 @@ export function useLibraryStore() {
     }
   }
 
-  async function awardWatchDcc({ movieName = '', episodeName = '', points = 5, reason = '' } = {}) {
-    const addPts = Math.max(1, Math.floor(Number(points) || 5));
+  function getEpisodeWatchRatio(movieSlug, episode, duration = 0) {
+    if (!movieSlug || !episode?.slug) return 0;
+    const item = getMovieProgress(movieSlug);
+    const epKey = normalizeEpisodeKey(episode);
+    const safeDur = Math.floor(duration || item?.episodeTimes?.[episode.slug]?.duration || 0);
+    if (safeDur < 15) return 0;
+    const buckets = item?.episodeTimes?._dccBuckets?.[epKey] || [];
+    const totalBuckets = Math.max(1, Math.ceil(safeDur / 5));
+    return Math.min(1, buckets.length / totalBuckets);
+  }
+
+  function isEpisodeDccRewarded(movieSlug, episode) {
+    if (!movieSlug || !episode?.slug) return false;
+    const rewardKey = `${movieSlug}::${normalizeEpisodeKey(episode)}`;
+    return dccRewardedEpisodesState.value.includes(rewardKey);
+  }
+
+  async function checkAndAwardEpisodeDcc({ movie, episode, duration = 0 } = {}) {
+    if (!movie?.slug || !episode?.slug) return { awarded: false };
+    const epKey = normalizeEpisodeKey(episode);
+    const rewardKey = `${movie.slug}::${epKey}`;
+    if (dccRewardedEpisodesState.value.includes(rewardKey)) {
+      return { awarded: false, alreadyRewarded: true };
+    }
+
+    const item = getMovieProgress(movie.slug);
+    const safeDur = Math.floor(duration || item?.episodeTimes?.[episode.slug]?.duration || 0);
+    if (safeDur < 15) {
+      return { awarded: false, reason: 'too_short' };
+    }
+
+    const ratio = getEpisodeWatchRatio(movie.slug, episode, safeDur);
+    if (ratio < 0.85) {
+      return { awarded: false, watchedPct: Math.round(ratio * 100) };
+    }
+
+    const addPts = 10;
     const prevRankId = currentRank.value.id;
     const nextTotal = totalDccState.value + addPts;
     const tx = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       points: addPts,
-      reason:
-        reason ||
-        (movieName
-          ? `Xem phim: ${movieName}${episodeName ? ` - ${episodeName}` : ''}`
-          : 'Thưởng xem phim'),
+      reason: `Hoàn thành 85% tập: ${movie.name} - ${episode.name || episode.slug}`,
       createdAt: new Date().toISOString()
     };
 
+    dccRewardedEpisodesState.value = [...dccRewardedEpisodesState.value, rewardKey];
     totalDccState.value = nextTotal;
     dccTransactionsState.value = [tx, ...dccTransactionsState.value].slice(0, 40);
     persistGuestBuckets();
@@ -760,17 +829,20 @@ export function useLibraryStore() {
         .from('movie_profiles')
         .update({
           total_dcc: totalDccState.value,
-          dcc_transactions: dccTransactionsState.value
+          dcc_transactions: dccTransactionsState.value,
+          dcc_rewarded_episodes: dccRewardedEpisodesState.value
         })
         .eq('id', currentUserState.value.id);
     }
 
     const newRank = currentRank.value;
     return {
+      awarded: true,
       pointsEarned: addPts,
       totalDcc: nextTotal,
       rankedUp: newRank.id > prevRankId,
-      currentRank: newRank
+      currentRank: newRank,
+      watchedPct: Math.round(ratio * 100)
     };
   }
 
@@ -789,7 +861,9 @@ export function useLibraryStore() {
     currentRank,
     nextRank,
     dccProgressPercentage,
-    awardWatchDcc,
+    getEpisodeWatchRatio,
+    isEpisodeDccRewarded,
+    checkAndAwardEpisodeDcc,
     register,
     login,
     logout,

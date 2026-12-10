@@ -32,13 +32,13 @@
         @pause="onPause"
         @canplay="isBuffering = false"
         @loadeddata="isBuffering = false"
-        @seeked="isBuffering = false"
+        @seeked="onSeeked"
         @timeupdate="onTimeUpdate"
         @loadedmetadata="onLoadedMetadata"
         @waiting="isBuffering = true"
         @playing="isBuffering = false"
         @error="onNativeVideoError"
-        @ended="$emit('ended')"
+        @ended="onEnded"
       ></video>
 
       <!-- Double-tap seek indicator -->
@@ -603,9 +603,20 @@ function onNativeVideoError() {
 }
 
 let hlsLoadToken = 0;
+let lastTrackedMediaTime = null;
+const pendingWatchedBuckets = new Set();
+
+function drainWatchedBuckets() {
+  if (pendingWatchedBuckets.size === 0) return [];
+  const arr = Array.from(pendingWatchedBuckets);
+  pendingWatchedBuckets.clear();
+  return arr;
+}
 
 async function initHls() {
   const token = ++hlsLoadToken;
+  lastTrackedMediaTime = null;
+  pendingWatchedBuckets.clear();
   destroyHls();
   isPlaying.value = false;
   isBuffering.value = false;
@@ -876,10 +887,18 @@ async function toggleFullscreen() {
   }
 }
 
+function onSeeked() {
+  isBuffering.value = false;
+  if (videoRef.value) {
+    lastTrackedMediaTime = safeNum(videoRef.value.currentTime);
+  }
+}
+
 function onLoadedMetadata() {
   const video = videoRef.value;
   if (!video) return;
   duration.value = safeNum(video.duration);
+  lastTrackedMediaTime = safeNum(video.currentTime);
   if (!appliedResume && props.resumeTime > 10 && (!duration.value || props.resumeTime < duration.value - 15)) {
     appliedResume = true;
     video.pause();
@@ -890,7 +909,15 @@ function onLoadedMetadata() {
 function onTimeUpdate() {
   const video = videoRef.value;
   if (!video) return;
-  currentTime.value = safeNum(video.currentTime);
+  const cur = safeNum(video.currentTime);
+  if (!video.paused && !video.seeking && lastTrackedMediaTime !== null) {
+    const delta = cur - lastTrackedMediaTime;
+    if (delta > 0 && delta <= 2.5) {
+      pendingWatchedBuckets.add(Math.floor(cur / 5));
+    }
+  }
+  lastTrackedMediaTime = cur;
+  currentTime.value = cur;
   duration.value = safeNum(video.duration) || duration.value;
 
   if (video.buffered.length > 0 && duration.value > 0) {
@@ -904,7 +931,8 @@ function onTimeUpdate() {
     emit('progress', {
       episodeSlug: props.episodeSlug,
       currentTime: currentTime.value,
-      duration: duration.value
+      duration: duration.value,
+      watchedBuckets: drainWatchedBuckets()
     });
   }
 }
@@ -912,6 +940,9 @@ function onTimeUpdate() {
 function onPlay() {
   isPlaying.value = true;
   isBuffering.value = false;
+  if (videoRef.value) {
+    lastTrackedMediaTime = safeNum(videoRef.value.currentTime);
+  }
   bumpControls();
 }
 
@@ -922,9 +953,22 @@ function onPause() {
     emit('progress', {
       episodeSlug: props.episodeSlug,
       currentTime: safeNum(videoRef.value.currentTime),
-      duration: safeNum(videoRef.value.duration)
+      duration: safeNum(videoRef.value.duration),
+      watchedBuckets: drainWatchedBuckets()
     });
   }
+}
+
+function onEnded() {
+  if (videoRef.value) {
+    emit('progress', {
+      episodeSlug: props.episodeSlug,
+      currentTime: safeNum(videoRef.value.currentTime),
+      duration: safeNum(videoRef.value.duration),
+      watchedBuckets: drainWatchedBuckets()
+    });
+  }
+  emit('ended');
 }
 
 function hideControls() {
@@ -1017,7 +1061,8 @@ onBeforeUnmount(() => {
     emit('progress', {
       episodeSlug: props.episodeSlug,
       currentTime: safeNum(videoRef.value.currentTime),
-      duration: safeNum(videoRef.value.duration)
+      duration: safeNum(videoRef.value.duration),
+      watchedBuckets: drainWatchedBuckets()
     });
   }
   clearTimeout(controlsTimer);

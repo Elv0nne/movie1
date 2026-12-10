@@ -494,7 +494,7 @@ const {
   isEpisodeWatched,
   updatePrefs,
   submitMovieReport,
-  awardWatchDcc
+  checkAndAwardEpisodeDcc
 } = useLibraryStore();
 
 const movie = ref(null);
@@ -695,8 +695,6 @@ function goToEpisode(ep) {
   });
 }
 
-let watchSecondsAccum = 0;
-let lastProgressWallTime = 0;
 const dccToast = ref('');
 let dccToastTimer = null;
 
@@ -705,10 +703,10 @@ function showDccToast(msg) {
   if (dccToastTimer) clearTimeout(dccToastTimer);
   dccToastTimer = setTimeout(() => {
     dccToast.value = '';
-  }, 3600);
+  }, 4200);
 }
 
-async function onPlayerProgress({ episodeSlug, currentTime, duration }) {
+async function onPlayerProgress({ episodeSlug, currentTime, duration, watchedBuckets = [] }) {
   if (!movie.value || !currentEpisode.value) return;
   const targetEp =
     (episodeSlug && currentServerEpisodes.value.find((e) => e.slug === episodeSlug)) ||
@@ -719,27 +717,26 @@ async function onPlayerProgress({ episodeSlug, currentTime, duration }) {
     serverIndex: activeServerIndex.value,
     serverName: currentServer.value?.server_name || '',
     currentTime,
-    duration
+    duration,
+    watchedBuckets
   });
 
-  const now = Date.now();
-  if (lastProgressWallTime > 0) {
-    const deltaSec = Math.min(12, Math.max(0, (now - lastProgressWallTime) / 1000));
-    watchSecondsAccum += deltaSec;
-  }
-  lastProgressWallTime = now;
-
-  if (watchSecondsAccum >= 60) {
-    watchSecondsAccum -= 60;
-    const res = await awardWatchDcc({
-      movieName: movie.value.name,
-      episodeName: targetEp.name,
-      points: 5
+  if (Array.isArray(watchedBuckets) && watchedBuckets.length > 0 && duration >= 15) {
+    const res = await checkAndAwardEpisodeDcc({
+      movie: movie.value,
+      episode: targetEp,
+      duration
     });
-    if (res?.rankedUp) {
-      showDccToast(`Đột phá cảnh giới ${res.currentRank.name}! (+5 DCC • ${res.totalDcc} DCC)`);
-    } else if (res) {
-      showDccToast(`+5 DCC (${res.currentRank.name} • ${res.totalDcc} DCC)`);
+    if (res?.awarded) {
+      if (res.rankedUp) {
+        showDccToast(
+          `Đột phá cảnh giới ${res.currentRank.name}! (+${res.pointsEarned} DCC • ${res.totalDcc} DCC)`
+        );
+      } else {
+        showDccToast(
+          `Hoàn thành 85% tập: +${res.pointsEarned} DCC (${res.currentRank.name} • ${res.totalDcc} DCC)`
+        );
+      }
     }
   }
 }
@@ -761,20 +758,7 @@ watch(
   { immediate: true }
 );
 
-async function onPlayerEnded() {
-  if (movie.value && currentEpisode.value) {
-    const res = await awardWatchDcc({
-      movieName: movie.value.name,
-      episodeName: currentEpisode.value.name,
-      points: 5,
-      reason: `Hoàn thành tập: ${movie.value.name} - ${currentEpisode.value.name}`
-    });
-    if (res?.rankedUp) {
-      showDccToast(`Đột phá cảnh giới ${res.currentRank.name}! (+5 DCC • ${res.totalDcc} DCC)`);
-    } else if (res) {
-      showDccToast(`Hoàn thành tập +5 DCC (${res.totalDcc} DCC)`);
-    }
-  }
+function onPlayerEnded() {
   if (autoNext.value && nextEpisode.value) {
     goToEpisode(nextEpisode.value);
   }
