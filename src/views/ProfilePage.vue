@@ -254,20 +254,13 @@
             <p style="margin: 0; font-size: 0.875rem; color: #9ca3af; line-height: 1.5">
               {{ currentRank.desc }}
             </p>
-            <div style="margin-top: 16px">
-              <button
-                type="button"
-                class="gradient-action-btn"
-                style="padding: 9px 18px; font-size: 0.88rem"
-                :disabled="!canDailyCheckin"
-                :style="!canDailyCheckin ? { opacity: 0.6, cursor: 'default' } : {}"
-                @click="handleDailyCheckin"
+            <div style="margin-top: 14px">
+              <span
+                style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 600; background: rgba(34, 197, 94, 0.14); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35)"
               >
-                <span class="material-icons" style="font-size: 18px; vertical-align: -4px; margin-right: 6px">
-                  {{ canDailyCheckin ? 'login' : 'check_circle' }}
-                </span>
-                {{ canDailyCheckin ? 'Điểm danh hàng ngày (+5 DCC)' : 'Đã điểm danh hôm nay' }}
-              </button>
+                <span class="material-icons" style="font-size: 16px">check_circle</span>
+                Đã nhận điểm danh hôm nay (+5 DCC)
+              </span>
             </div>
           </div>
 
@@ -300,7 +293,7 @@
               </div>
             </div>
             <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 0.8rem; color: #9ca3af">
-              Mẹo: Xem thực tế đạt <strong style="color: #4ade80">5/6 thời lượng</strong> mỗi tập để nhận <strong style="color: #4ade80">+10 DCC</strong> (mỗi tập nhận 1 lần, không tính tua nhanh).
+              Mẹo: Truy cập web mỗi ngày tự động nhận <strong style="color: #4ade80">+5 DCC</strong>; xem thực tế đạt <strong style="color: #4ade80">5/6 thời lượng</strong> mỗi tập nhận <strong style="color: #4ade80">+10 DCC</strong> (tập trên 35 phút nhận <strong style="color: #4ade80">+30 DCC</strong>).
             </div>
           </div>
         </div>

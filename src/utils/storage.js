@@ -108,6 +108,37 @@ function getTodayDateKey() {
   return `${y}-${m}-${day}`;
 }
 
+async function ensureDailyCheckin() {
+  const today = getTodayDateKey();
+  if (dccLastCheckinState.value === today) return { awarded: false };
+  const addPts = 5;
+  const nextTotal = totalDccState.value + addPts;
+  const tx = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    type: 'checkin',
+    points: addPts,
+    reason: 'Điểm danh hàng ngày',
+    createdAt: new Date().toISOString()
+  };
+
+  dccLastCheckinState.value = today;
+  totalDccState.value = nextTotal;
+  dccTransactionsState.value = [tx, ...dccTransactionsState.value].slice(0, 40);
+  persistGuestBuckets();
+
+  if (currentUserState.value) {
+    await supabase
+      .from('movie_profiles')
+      .update({
+        total_dcc: totalDccState.value,
+        dcc_transactions: dccTransactionsState.value,
+        dcc_last_checkin: dccLastCheckinState.value
+      })
+      .eq('id', currentUserState.value.id);
+  }
+  return { awarded: true, pointsEarned: addPts, totalDcc: nextTotal };
+}
+
 function normalizeEpisodeKey(episode) {
   const raw = `${episode?.slug || ''} ${episode?.name || ''}`;
   const match = raw.match(/\d+/);
@@ -371,6 +402,7 @@ export function initAuth() {
     } catch {
       // fallback to guest local state
     } finally {
+      await ensureDailyCheckin().catch(() => {});
       authInitialized.value = true;
     }
 
@@ -837,7 +869,7 @@ export function useLibraryStore() {
       return { awarded: false, watchedPct: Math.round(ratio * 100) };
     }
 
-    const addPts = 10;
+    const addPts = safeDur > 35 * 60 ? 30 : 10;
     const prevRankId = currentRank.value.id;
     const nextTotal = totalDccState.value + addPts;
     const rawEp = String(episode.name || episode.slug || '').trim();
@@ -880,45 +912,7 @@ export function useLibraryStore() {
   const canDailyCheckin = computed(() => dccLastCheckinState.value !== getTodayDateKey());
 
   async function claimDailyCheckin() {
-    const today = getTodayDateKey();
-    if (dccLastCheckinState.value === today) {
-      return { awarded: false, alreadyCheckedIn: true };
-    }
-    const addPts = 5;
-    const prevRankId = currentRank.value.id;
-    const nextTotal = totalDccState.value + addPts;
-    const tx = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      type: 'checkin',
-      points: addPts,
-      reason: 'Điểm danh hàng ngày',
-      createdAt: new Date().toISOString()
-    };
-
-    dccLastCheckinState.value = today;
-    totalDccState.value = nextTotal;
-    dccTransactionsState.value = [tx, ...dccTransactionsState.value].slice(0, 40);
-    persistGuestBuckets();
-
-    if (currentUserState.value) {
-      await supabase
-        .from('movie_profiles')
-        .update({
-          total_dcc: totalDccState.value,
-          dcc_transactions: dccTransactionsState.value,
-          dcc_last_checkin: dccLastCheckinState.value
-        })
-        .eq('id', currentUserState.value.id);
-    }
-
-    const newRank = currentRank.value;
-    return {
-      awarded: true,
-      pointsEarned: addPts,
-      totalDcc: nextTotal,
-      rankedUp: newRank.id > prevRankId,
-      currentRank: newRank
-    };
+    return ensureDailyCheckin();
   }
 
   return {
