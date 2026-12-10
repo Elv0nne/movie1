@@ -5,6 +5,42 @@ const PREFS_KEY = 'movie47_player_prefs_v1';
 const GUEST_FAVORITES_KEY = 'movie47_guest_favorites_v1';
 const GUEST_HISTORY_KEY = 'movie47_guest_history_v1';
 const GUEST_STATUSES_KEY = 'movie47_guest_statuses_v1';
+const GUEST_DCC_KEY = 'movie47_guest_dcc_v1';
+
+export const DCC_RANKS = [
+  {
+    id: 1,
+    name: 'Emberborn',
+    min_dcc: 0,
+    color: '#808080',
+    icon: 'local_fire_department',
+    desc: 'Hạt giống lửa mới nhen nhóm. Cấp độ khởi đầu của mọi hành trình.'
+  },
+  {
+    id: 2,
+    name: 'Firescale',
+    min_dcc: 120,
+    color: '#e67e22',
+    icon: 'shield',
+    desc: 'Vảy rồng rực lửa cày cuốc.'
+  },
+  {
+    id: 3,
+    name: 'Pyrosoul',
+    min_dcc: 400,
+    color: '#e74c3c',
+    icon: 'lens_blur',
+    desc: 'Linh hồn lửa rực sáng thế giới phim.'
+  },
+  {
+    id: 4,
+    name: 'Inferno',
+    min_dcc: 1000,
+    color: '#9b59b6',
+    icon: 'wb_sunny',
+    desc: 'Hỏa ngục vô song, cảnh giới tối cao.'
+  }
+];
 
 export const WATCH_STATUSES = [
   { key: 'watching', label: 'Đang xem', icon: 'play_circle', color: '#3b82f6' },
@@ -49,6 +85,11 @@ const syncingCloud = ref(false);
 const favoritesState = ref(readJson(GUEST_FAVORITES_KEY, []));
 const historyState = ref(readJson(GUEST_HISTORY_KEY, []));
 const statusListState = ref(readJson(GUEST_STATUSES_KEY, []));
+const guestDccInitial = readJson(GUEST_DCC_KEY, { totalDcc: 0, transactions: [] });
+const totalDccState = ref(Number(guestDccInitial?.totalDcc || 0));
+const dccTransactionsState = ref(
+  Array.isArray(guestDccInitial?.transactions) ? guestDccInitial.transactions : []
+);
 
 const prefsState = ref(
   readJson(PREFS_KEY, {
@@ -84,6 +125,10 @@ function persistGuestBuckets() {
   writeJson(GUEST_FAVORITES_KEY, favoritesState.value);
   writeJson(GUEST_HISTORY_KEY, historyState.value);
   writeJson(GUEST_STATUSES_KEY, statusListState.value);
+  writeJson(GUEST_DCC_KEY, {
+    totalDcc: totalDccState.value,
+    transactions: dccTransactionsState.value
+  });
 }
 
 function mapAuthError(err) {
@@ -149,6 +194,10 @@ async function loadCloudData(user, fallbackName) {
       bio: profile.bio || '',
       createdAt: profile.created_at || user.created_at
     };
+    totalDccState.value = Number(profile.total_dcc || 0);
+    dccTransactionsState.value = Array.isArray(profile.dcc_transactions)
+      ? profile.dcc_transactions
+      : [];
 
     const [libRes, histRes] = await Promise.all([
       supabase
@@ -301,6 +350,9 @@ export function initAuth() {
         favoritesState.value = readJson(GUEST_FAVORITES_KEY, []);
         historyState.value = readJson(GUEST_HISTORY_KEY, []);
         statusListState.value = readJson(GUEST_STATUSES_KEY, []);
+        const gDcc = readJson(GUEST_DCC_KEY, { totalDcc: 0, transactions: [] });
+        totalDccState.value = Number(gDcc?.totalDcc || 0);
+        dccTransactionsState.value = Array.isArray(gDcc?.transactions) ? gDcc.transactions : [];
       }
     });
   })();
@@ -315,6 +367,36 @@ export function useLibraryStore() {
   const history = computed(() => historyState.value);
   const statusList = computed(() => statusListState.value);
   const prefs = computed(() => prefsState.value);
+
+  const totalDcc = computed(() => totalDccState.value);
+  const dccTransactions = computed(() => dccTransactionsState.value);
+
+  const currentRank = computed(() => {
+    const pts = totalDccState.value;
+    let matched = DCC_RANKS[0];
+    for (const r of DCC_RANKS) {
+      if (pts >= r.min_dcc) matched = r;
+    }
+    return matched;
+  });
+
+  const nextRank = computed(() => {
+    const idx = DCC_RANKS.findIndex((r) => r.id === currentRank.value.id);
+    if (idx === -1 || idx >= DCC_RANKS.length - 1) return null;
+    const nxt = DCC_RANKS[idx + 1];
+    return {
+      ...nxt,
+      dcc_needed: Math.max(0, nxt.min_dcc - totalDccState.value)
+    };
+  });
+
+  const dccProgressPercentage = computed(() => {
+    if (!nextRank.value) return 100;
+    const prevMin = currentRank.value.min_dcc;
+    const span = Math.max(1, nextRank.value.min_dcc - prevMin);
+    const gained = Math.max(0, totalDccState.value - prevMin);
+    return Math.min(100, Math.round((gained / span) * 100));
+  });
 
   const totalWatchedEpisodes = computed(() =>
     historyState.value.reduce((acc, item) => acc + (item.watchedEpisodes?.length || 1), 0)
@@ -394,6 +476,9 @@ export function useLibraryStore() {
     favoritesState.value = readJson(GUEST_FAVORITES_KEY, []);
     historyState.value = readJson(GUEST_HISTORY_KEY, []);
     statusListState.value = readJson(GUEST_STATUSES_KEY, []);
+    const gDcc = readJson(GUEST_DCC_KEY, { totalDcc: 0, transactions: [] });
+    totalDccState.value = Number(gDcc?.totalDcc || 0);
+    dccTransactionsState.value = Array.isArray(gDcc?.transactions) ? gDcc.transactions : [];
   }
 
   async function updateProfile({ name, bio, avatar }) {
@@ -651,6 +736,44 @@ export function useLibraryStore() {
     }
   }
 
+  async function awardWatchDcc({ movieName = '', episodeName = '', points = 5, reason = '' } = {}) {
+    const addPts = Math.max(1, Math.floor(Number(points) || 5));
+    const prevRankId = currentRank.value.id;
+    const nextTotal = totalDccState.value + addPts;
+    const tx = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      points: addPts,
+      reason:
+        reason ||
+        (movieName
+          ? `Xem phim: ${movieName}${episodeName ? ` - ${episodeName}` : ''}`
+          : 'Thưởng xem phim'),
+      createdAt: new Date().toISOString()
+    };
+
+    totalDccState.value = nextTotal;
+    dccTransactionsState.value = [tx, ...dccTransactionsState.value].slice(0, 40);
+    persistGuestBuckets();
+
+    if (currentUserState.value) {
+      await supabase
+        .from('movie_profiles')
+        .update({
+          total_dcc: totalDccState.value,
+          dcc_transactions: dccTransactionsState.value
+        })
+        .eq('id', currentUserState.value.id);
+    }
+
+    const newRank = currentRank.value;
+    return {
+      pointsEarned: addPts,
+      totalDcc: nextTotal,
+      rankedUp: newRank.id > prevRankId,
+      currentRank: newRank
+    };
+  }
+
   return {
     currentUser,
     isAuthenticated,
@@ -661,6 +784,12 @@ export function useLibraryStore() {
     statusList,
     prefs,
     totalWatchedEpisodes,
+    totalDcc,
+    dccTransactions,
+    currentRank,
+    nextRank,
+    dccProgressPercentage,
+    awardWatchDcc,
     register,
     login,
     logout,

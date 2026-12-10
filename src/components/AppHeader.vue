@@ -103,6 +103,22 @@
         </button>
 
         <router-link
+          to="/profile?tab=dcc"
+          class="header-profile-btn"
+          :title="`Cấp bậc: ${currentRank.name} (${totalDcc} DCC)`"
+        >
+          <span class="material-icons" style="font-size: 18px" :style="{ color: currentRank.color }">
+            {{ currentRank.icon }}
+          </span>
+          <span class="header-profile-label" :style="{ color: currentRank.color }">
+            {{ currentRank.name }}
+          </span>
+          <span style="font-size: 11px; font-weight: 700; color: #0284c7">
+            {{ totalDcc }}
+          </span>
+        </router-link>
+
+        <router-link
           to="/profile"
           class="header-profile-btn"
           title="Tủ phim đã lưu"
@@ -312,7 +328,7 @@ defineEmits(['toggle-drawer', 'open-genres', 'open-filter']);
 
 const router = useRouter();
 const route = useRoute();
-const { currentUser, isAuthenticated, favorites } = useLibraryStore();
+const { currentUser, isAuthenticated, favorites, totalDcc, currentRank } = useLibraryStore();
 
 function isImageAvatar(av) {
   return Boolean(av && (av.startsWith('data:image/') || av.startsWith('http')));

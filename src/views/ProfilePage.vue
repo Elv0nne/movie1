@@ -126,6 +126,19 @@
           <div class="stat-value">{{ totalWatchedEpisodes }}</div>
           <div class="stat-label">Tập đã xem</div>
         </div>
+        <div
+          class="stat-card"
+          style="cursor: pointer"
+          :style="{ borderColor: currentRank.color + '55' }"
+          @click="activeTab = 'dcc'"
+        >
+          <div class="stat-value" :style="{ color: currentRank.color }">
+            {{ totalDcc }} <span style="font-size: 0.78rem">DCC</span>
+          </div>
+          <div class="stat-label" :style="{ color: currentRank.color }">
+            Cấp: {{ currentRank.name }}
+          </div>
+        </div>
         <div class="stat-card">
           <div class="stat-value">{{ topGenre }}</div>
           <div class="stat-label">Thể loại yêu thích</div>
@@ -163,9 +176,21 @@
           >
             {{ st.label }} ({{ getMoviesByStatus(st.key).length }})
           </button>
+          <button
+            type="button"
+            class="episode-tab-btn"
+            :class="{ active: activeTab === 'dcc' }"
+            @click="activeTab = 'dcc'"
+          >
+            <span class="material-icons" style="font-size: 16px; vertical-align: -3px; margin-right: 4px" :style="{ color: currentRank.color }">workspace_premium</span>
+            Cấp bậc ({{ totalDcc }} DCC)
+          </button>
         </div>
 
-        <div style="display: flex; gap: 8px; align-items: center; padding: 6px 0; flex-wrap: wrap">
+        <div
+          v-if="activeTab !== 'dcc'"
+          style="display: flex; gap: 8px; align-items: center; padding: 6px 0; flex-wrap: wrap"
+        >
           <input
             v-model="searchQuery"
             type="text"
@@ -198,8 +223,141 @@
         </div>
       </div>
 
+      <!-- DCC RANK TAB -->
+      <div v-if="activeTab === 'dcc'" class="dcc-grid">
+        <div class="dcc-col">
+          <div class="dcc-panel rank-card" style="text-align: center; padding: 28px 22px">
+            <div
+              class="dcc-rank-avatar"
+              :style="{
+                borderColor: currentRank.color,
+                boxShadow: `0 0 24px ${currentRank.color}33`
+              }"
+            >
+              <span class="material-icons" style="font-size: 56px" :style="{ color: currentRank.color }">
+                {{ currentRank.icon }}
+              </span>
+            </div>
+            <div style="font-size: 0.85rem; color: #9ca3af; margin-top: 12px">Cấp Bậc Hiện Tại</div>
+            <div
+              class="dcc-rank-title"
+              :style="{
+                color: currentRank.color,
+                textShadow: `0 0 15px ${currentRank.color}55`
+              }"
+            >
+              {{ currentRank.name }}
+            </div>
+            <div style="font-size: 1rem; color: #e5e7eb; margin: 6px 0 10px">
+              Tổng điểm: <strong style="color: #00d4ff; font-size: 1.25rem">{{ totalDcc }}</strong> DCC
+            </div>
+            <p style="margin: 0; font-size: 0.875rem; color: #9ca3af; line-height: 1.5">
+              {{ currentRank.desc }}
+            </p>
+          </div>
+
+          <div class="dcc-panel" style="padding: 20px 22px">
+            <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #00d4ff; margin-bottom: 12px">
+              <span class="material-icons" style="font-size: 20px">trending_up</span>
+              Tiến Trình Thăng Cấp
+            </div>
+            <template v-if="nextRank">
+              <div style="display: flex; justify-content: space-between; font-size: 0.88rem; margin-bottom: 8px; color: #d1d5db">
+                <span>
+                  Rank kế tiếp: <strong :style="{ color: nextRank.color }">{{ nextRank.name }}</strong>
+                </span>
+                <span>{{ totalDcc }} / {{ nextRank.min_dcc }} DCC</span>
+              </div>
+              <div class="dcc-progress-track">
+                <div
+                  class="dcc-progress-fill"
+                  :style="{ width: dccProgressPercentage + '%' }"
+                ></div>
+              </div>
+              <div style="font-size: 0.85rem; color: #9ca3af; margin-top: 10px">
+                Bạn cần thêm <strong style="color: #fff">{{ nextRank.dcc_needed }} DCC</strong> để đột phá cảnh giới kế tiếp!
+              </div>
+            </template>
+            <div v-else style="text-align: center; padding: 12px 0">
+              <span class="material-icons" style="font-size: 40px; color: #fbbf24">stars</span>
+              <div style="font-weight: 700; color: #fbbf24; margin-top: 4px">
+                Bạn đã đạt cảnh giới tối cao Inferno!
+              </div>
+            </div>
+            <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 0.8rem; color: #9ca3af">
+              Mẹo: Xem phim mỗi phút nhận <strong style="color: #4ade80">+5 DCC</strong>, hoàn thành tập nhận thêm <strong style="color: #4ade80">+5 DCC</strong>.
+            </div>
+          </div>
+        </div>
+
+        <div class="dcc-col">
+          <div class="dcc-panel" style="padding: 20px 22px">
+            <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #fff; margin-bottom: 14px">
+              <span class="material-icons" style="font-size: 20px; color: #f59e0b">military_tech</span>
+              Bảng Xếp Hạng Cảnh Giới
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 10px">
+              <div
+                v-for="r in dccRanks"
+                :key="r.id"
+                class="dcc-rank-row"
+                :class="{ active: r.id === currentRank.id }"
+                :style="r.id === currentRank.id ? { borderColor: r.color, background: `${r.color}18` } : {}"
+              >
+                <div style="display: flex; align-items: center; gap: 12px; min-width: 0">
+                  <span class="material-icons" style="font-size: 26px" :style="{ color: r.color }">
+                    {{ r.icon }}
+                  </span>
+                  <div style="min-width: 0">
+                    <div style="font-weight: 700" :style="{ color: r.color }">{{ r.name }}</div>
+                    <div style="font-size: 0.8rem; color: #9ca3af">{{ r.desc }}</div>
+                  </div>
+                </div>
+                <span
+                  class="dcc-threshold-badge"
+                  :style="{
+                    background: `${r.color}20`,
+                    color: r.color,
+                    border: `1px solid ${r.color}`
+                  }"
+                >
+                  &gt;= {{ r.min_dcc }} DCC
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dcc-panel" style="padding: 20px 22px">
+            <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #fff; margin-bottom: 14px">
+              <span class="material-icons" style="font-size: 20px; color: #4ade80">history_edu</span>
+              Lịch Sử Nhận Điểm DCC
+            </div>
+            <div v-if="dccTransactions.length === 0" style="text-align: center; padding: 20px 0; color: #9ca3af; font-size: 0.88rem">
+              Chưa có lịch sử nhận điểm. Hãy xem phim để tích lũy DCC!
+            </div>
+            <div v-else style="display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto">
+              <div
+                v-for="tx in dccTransactions"
+                :key="tx.id"
+                style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06)"
+              >
+                <div style="min-width: 0">
+                  <div style="font-size: 0.86rem; color: #f3f4f6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">
+                    {{ tx.reason }}
+                  </div>
+                  <div style="font-size: 0.75rem; color: #9ca3af; margin-top: 2px">
+                    {{ formatTxDate(tx.createdAt) }}
+                  </div>
+                </div>
+                <span style="font-weight: 700; color: #4ade80; flex-shrink: 0">+{{ tx.points }} DCC</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- LIST CONTENT -->
-      <div v-if="displayedList.length === 0" class="empty-state-box">
+      <div v-else-if="displayedList.length === 0" class="empty-state-box">
         <span class="material-icons" style="font-size: 56px; opacity: 0.35">movie</span>
         <h3 style="margin: 0; color: #fff">Chưa có phim nào trong mục này</h3>
         <span>Khám phá phim và thêm vào yêu thích hoặc chọn trạng thái xem để quản lý tại đây.</span>
@@ -430,7 +588,7 @@
 import { ref, reactive, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { FALLBACK_POSTER } from '../api/kkphim';
-import { useLibraryStore, WATCH_STATUSES, AVATAR_PRESETS } from '../utils/storage';
+import { useLibraryStore, WATCH_STATUSES, AVATAR_PRESETS, DCC_RANKS } from '../utils/storage';
 
 const route = useRoute();
 const router = useRouter();
@@ -441,6 +599,11 @@ const {
   history,
   statusList,
   totalWatchedEpisodes,
+  totalDcc,
+  dccTransactions,
+  currentRank,
+  nextRank,
+  dccProgressPercentage,
   logout,
   updateProfile,
   changePassword,
@@ -454,8 +617,11 @@ const {
 
 const watchStatuses = WATCH_STATUSES;
 const avatarPresets = AVATAR_PRESETS;
+const dccRanks = DCC_RANKS;
 
-const activeTab = ref(route.query.tab === 'history' ? 'history' : 'favorites');
+const activeTab = ref(
+  route.query.tab === 'history' || route.query.tab === 'dcc' ? route.query.tab : 'favorites'
+);
 const searchQuery = ref('');
 const sortBy = ref('recent');
 
@@ -472,11 +638,33 @@ const pwForm = reactive({ current: '', next: '', confirm: '' });
 watch(
   () => route.query.tab,
   (tab) => {
-    if (tab && (tab === 'history' || tab === 'favorites' || watchStatuses.some((s) => s.key === tab))) {
+    if (
+      tab &&
+      (tab === 'history' ||
+        tab === 'favorites' ||
+        tab === 'dcc' ||
+        watchStatuses.some((s) => s.key === tab))
+    ) {
       activeTab.value = tab;
     }
   }
 );
+
+function formatTxDate(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString('vi-VN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  } catch {
+    return '';
+  }
+}
 
 const displayedList = computed(() => {
   let list = [];
