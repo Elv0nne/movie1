@@ -116,11 +116,53 @@ async function fetchJson(path, { signal, useCache = true } = {}) {
   return data;
 }
 
+const BLOCKED_CATEGORY_SLUGS = new Set([
+  'phim-18',
+  '18-cong',
+  'nguoi-lon',
+  'adult',
+  'nsfw',
+  'hentai',
+  'ecchi-18'
+]);
+
+function isBlockedCategory(cat) {
+  if (!cat) return false;
+  const slug = String(cat.slug || '').trim().toLowerCase();
+  const name = String(cat.name || '').trim().toLowerCase();
+  if (BLOCKED_CATEGORY_SLUGS.has(slug)) return true;
+  if (/(?:^|\b)18\+(?:\b|$)|phim-18|người lớn|nguoi-lon|hentai|nsfw/.test(slug + ' ' + name)) {
+    return true;
+  }
+  return false;
+}
+
+function isBlockedMovie(movie) {
+  if (!movie) return false;
+  if (Array.isArray(movie.category) && movie.category.some((c) => isBlockedCategory(c))) {
+    return true;
+  }
+  const slug = String(movie.slug || '').toLowerCase();
+  if (/(?:^|-)18(?:-|$)|phim-18|hentai/.test(slug)) return true;
+  return false;
+}
+
+function emptyBlockedResponse() {
+  return {
+    items: [],
+    pagination: { currentPage: 1, totalItems: 0, totalItemsPerPage: 24, totalPages: 1 },
+    titlePage: 'Thể loại không khả dụng',
+    seoOnPage: null
+  };
+}
+
 function extractListResponse(raw) {
   if (raw?.data) {
     const domain = raw.data.APP_DOMAIN_CDN_IMAGE || IMAGE_CDN;
     const items = Array.isArray(raw.data.items)
-      ? raw.data.items.map((i) => normalizeMovieItem(i, domain)).filter(Boolean)
+      ? raw.data.items
+          .map((i) => normalizeMovieItem(i, domain))
+          .filter((item) => item && !isBlockedMovie(item))
       : [];
     const pag = raw.data.params?.pagination || {
       currentPage: 1,
@@ -142,7 +184,9 @@ function extractListResponse(raw) {
   }
 
   const items = Array.isArray(raw?.items)
-    ? raw.items.map((i) => normalizeMovieItem(i, IMAGE_CDN)).filter(Boolean)
+    ? raw.items
+        .map((i) => normalizeMovieItem(i, IMAGE_CDN))
+        .filter((item) => item && !isBlockedMovie(item))
     : [];
   const pag = raw?.pagination || {
     currentPage: 1,
@@ -177,6 +221,9 @@ export async function getNewUpdates(page = 1, options = {}) {
 }
 
 export async function getMovieList(typeList = 'phim-bo', params = {}, options = {}) {
+  if (isBlockedCategory({ slug: params.category })) {
+    return emptyBlockedResponse();
+  }
   if (typeList === 'phim-moi-cap-nhat') {
     const hasFilter = params.category || params.country || params.year || params.sort_lang;
     if (!hasFilter) {
@@ -199,6 +246,9 @@ export async function getMovieList(typeList = 'phim-bo', params = {}, options = 
 }
 
 export async function searchMovies(keyword, params = {}, options = {}) {
+  if (isBlockedCategory({ slug: params.category })) {
+    return emptyBlockedResponse();
+  }
   const q = (keyword || '').trim();
   if (!q) {
     return {
@@ -224,8 +274,8 @@ export async function searchMovies(keyword, params = {}, options = {}) {
 
 export async function getCategories(options = {}) {
   const raw = await fetchJson('/the-loai', options);
-  if (Array.isArray(raw)) return raw;
-  return raw?.data?.items || raw?.items || [];
+  const list = Array.isArray(raw) ? raw : raw?.data?.items || raw?.items || [];
+  return list.filter((c) => c && !isBlockedCategory(c));
 }
 
 export async function getCountries(options = {}) {
@@ -235,6 +285,9 @@ export async function getCountries(options = {}) {
 }
 
 export async function getMoviesByCategory(slug, params = {}, options = {}) {
+  if (isBlockedCategory({ slug })) {
+    return emptyBlockedResponse();
+  }
   const query = buildQuery({
     page: params.page || 1,
     sort_field: params.sort_field || 'modified.time',
@@ -282,6 +335,9 @@ export async function getMovieDetail(slug, options = {}) {
     throw new Error(raw?.msg || 'Không tìm thấy phim');
   }
   const movie = normalizeMovieItem(raw.movie, IMAGE_CDN);
+  if (isBlockedMovie(movie)) {
+    throw new Error('Nội dung 18+ đã bị chặn trên hệ thống.');
+  }
   movie.contentText = stripHtml(raw.movie.content);
   const episodes = Array.isArray(raw.episodes)
     ? raw.episodes.map((srv) => ({
