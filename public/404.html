@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Đang chuyển hướng...</title>
+    <script>
+      (function () {
+        var base = '/movie1/';
+        var path = window.location.pathname;
+        var rest = path.indexOf(base) === 0 ? path.slice(base.length) : path.replace(/^\/+/, '');
+        var target = base + (rest ? '#/' + rest + window.location.search : '');
+        window.location.replace(target);
+      })();
+    </script>
+  </head>
+  <body style="background:#141414;color:#fff;font-family:Roboto,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
+    <p>Đang chuyển hướng...</p>
+  </body>
+</html>
