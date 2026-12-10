@@ -26,6 +26,9 @@ const historyState = ref(readJson(HISTORY_KEY, []));
 const prefsState = ref(
   readJson(PREFS_KEY, {
     autoNext: true,
+    autoSkipIntro: false,
+    autoSkipOutro: false,
+    introDuration: 85,
     preferredMode: 'hls'
   })
 );

@@ -11,7 +11,7 @@
       ></iframe>
     </template>
 
-    <!-- HLS M3U8 PLAYER -->
+    <!-- CUSTOM PRO HLS PLAYER -->
     <div
       v-else
       ref="playerRootRef"
@@ -24,6 +24,7 @@
         ref="videoRef"
         playsinline
         preload="auto"
+        crossorigin="anonymous"
         @click="togglePlay"
         @dblclick="toggleFullscreen"
         @play="onPlay"
@@ -49,6 +50,63 @@
         "
       >
         <i class="fas fa-spinner fa-spin fa-3x" style="color: #ff5722"></i>
+      </div>
+
+      <!-- Skip / Resume / Screenshot Toast -->
+      <div v-if="toastState.visible" class="a47-skip-toast">
+        <span>{{ toastState.message }}</span>
+        <button
+          v-if="toastState.actionLabel"
+          type="button"
+          class="a47-toast-undo"
+          @click.stop="runToastAction"
+        >
+          {{ toastState.actionLabel }}
+        </button>
+      </div>
+
+      <!-- Skip Intro Floating Group -->
+      <div v-if="showSkipIntroBtn" class="skip-segment-group">
+        <button
+          type="button"
+          class="skip-segment-btn"
+          title="Bỏ qua đoạn mở đầu (Phím S)"
+          @click.stop="skipIntro(false)"
+        >
+          <span>Bỏ qua Intro</span>
+          <span class="material-icons" style="font-size: 18px">fast_forward</span>
+        </button>
+        <button
+          type="button"
+          class="skip-auto-toggle-btn"
+          :class="{ active: autoSkipIntro }"
+          :title="autoSkipIntro ? 'Tắt tự động bỏ qua Intro' : 'Bật tự động bỏ qua Intro'"
+          @click.stop="$emit('toggle-auto-skip-intro')"
+        >
+          <span class="material-icons" style="font-size: 18px">bolt</span>
+        </button>
+      </div>
+
+      <!-- Skip Outro / Next Episode Floating Group -->
+      <div v-else-if="showSkipOutroBtn" class="skip-segment-group">
+        <button
+          type="button"
+          class="skip-segment-btn"
+          title="Bỏ qua Outro và chuyển tập tiếp theo"
+          @click.stop="$emit('go-next')"
+        >
+          <span>Tập tiếp theo</span>
+          <span class="material-icons" style="font-size: 18px">skip_next</span>
+        </button>
+        <button
+          type="button"
+          class="skip-auto-toggle-btn"
+          :class="{ active: autoSkipOutro }"
+          :title="autoSkipOutro ? 'Tắt tự động qua Outro' : 'Bật tự động qua Outro'"
+          @click.stop="$emit('toggle-auto-skip-outro')"
+        >
+          <span class="material-icons" style="font-size: 18px">bolt</span>
+        </button>
       </div>
 
       <!-- HLS Error Overlay with Embed Switch -->
@@ -137,6 +195,16 @@
                 <span class="material-icons" style="font-size: 20px">forward_10</span>
               </button>
 
+              <button
+                type="button"
+                class="hls-ctrl-btn"
+                style="background: rgba(255, 87, 34, 0.22); border: 1px solid rgba(255, 87, 34, 0.45); color: #ffab91"
+                :title="`Tua nhanh +${introDuration}s (Bỏ qua OP/ED)`"
+                @click="quickSkipIntroJump"
+              >
+                +{{ introDuration }}s
+              </button>
+
               <button type="button" class="hls-ctrl-btn" @click="toggleMute" title="Tắt/Bật tiếng (M)">
                 <span class="material-icons" style="font-size: 20px">
                   {{ isMuted || volume === 0 ? 'volume_off' : volume < 0.5 ? 'volume_down' : 'volume_up' }}
@@ -159,6 +227,15 @@
             </div>
 
             <div class="hls-bar-group">
+              <button
+                type="button"
+                class="hls-ctrl-btn"
+                title="Chụp ảnh màn hình"
+                @click="captureScreenshot"
+              >
+                <span class="material-icons" style="font-size: 19px">photo_camera</span>
+              </button>
+
               <select
                 v-if="levels.length > 0"
                 v-model.number="selectedLevel"
@@ -204,33 +281,29 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import Hls from 'hls.js';
 
 const props = defineProps({
-  m3u8Url: {
-    type: String,
-    default: ''
-  },
-  embedUrl: {
-    type: String,
-    default: ''
-  },
-  mode: {
-    type: String,
-    default: 'hls'
-  },
-  title: {
-    type: String,
-    default: ''
-  },
-  resumeTime: {
-    type: Number,
-    default: 0
-  }
+  m3u8Url: { type: String, default: '' },
+  embedUrl: { type: String, default: '' },
+  mode: { type: String, default: 'hls' },
+  title: { type: String, default: '' },
+  resumeTime: { type: Number, default: 0 },
+  hasNext: { type: Boolean, default: false },
+  autoSkipIntro: { type: Boolean, default: false },
+  autoSkipOutro: { type: Boolean, default: false },
+  introDuration: { type: Number, default: 85 }
 });
 
-const emit = defineEmits(['progress', 'ended', 'switch-mode']);
+const emit = defineEmits([
+  'progress',
+  'ended',
+  'switch-mode',
+  'go-next',
+  'toggle-auto-skip-intro',
+  'toggle-auto-skip-outro'
+]);
 
 const videoRef = ref(null);
 const playerRootRef = ref(null);
@@ -249,6 +322,18 @@ const selectedLevel = ref(-1);
 const isFullscreen = ref(false);
 const controlsVisible = ref(true);
 
+const introHandledForEpisode = ref(false);
+const outroHandledForEpisode = ref(false);
+let outroCountdownTimer = null;
+
+const toastState = reactive({
+  visible: false,
+  message: '',
+  actionLabel: '',
+  actionFn: null
+});
+let toastTimer = null;
+
 let hlsInstance = null;
 let controlsTimer = null;
 let lastEmitTime = 0;
@@ -265,6 +350,35 @@ const progressPct = computed(() => {
   return Math.min(100, (currentTime.value / duration.value) * 100);
 });
 
+const showSkipIntroBtn = computed(() => {
+  if (activeMode.value !== 'hls' || hlsError.value) return false;
+  if (introHandledForEpisode.value) return false;
+  return duration.value > props.introDuration + 60 && currentTime.value >= 2 && currentTime.value < props.introDuration;
+});
+
+const showSkipOutroBtn = computed(() => {
+  if (activeMode.value !== 'hls' || hlsError.value || !props.hasNext) return false;
+  return duration.value > 240 && currentTime.value >= duration.value - 90 && currentTime.value < duration.value - 2;
+});
+
+function showToast(message, actionLabel = '', actionFn = null, durationMs = 5000) {
+  clearTimeout(toastTimer);
+  toastState.message = message;
+  toastState.actionLabel = actionLabel;
+  toastState.actionFn = actionFn;
+  toastState.visible = true;
+  toastTimer = setTimeout(() => {
+    toastState.visible = false;
+  }, durationMs);
+}
+
+function runToastAction() {
+  if (typeof toastState.actionFn === 'function') {
+    toastState.actionFn();
+  }
+  toastState.visible = false;
+}
+
 function formatTime(sec) {
   if (!sec || !Number.isFinite(sec)) return '00:00';
   const total = Math.floor(sec);
@@ -277,7 +391,63 @@ function formatTime(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function skipIntro(isAuto = false) {
+  const video = videoRef.value;
+  if (!video) return;
+  const prevTime = video.currentTime;
+  const target = Math.min(duration.value ? duration.value - 5 : props.introDuration, props.introDuration);
+  introHandledForEpisode.value = true;
+  video.currentTime = target;
+  showToast(
+    isAuto ? `Đã tự động bỏ qua Intro (${formatTime(target)})` : `Đã bỏ qua Intro (${formatTime(target)})`,
+    'Hoàn tác',
+    () => {
+      if (videoRef.value) videoRef.value.currentTime = prevTime;
+    },
+    5500
+  );
+}
+
+function quickSkipIntroJump() {
+  const video = videoRef.value;
+  if (!video) return;
+  const prevTime = video.currentTime;
+  const target = duration.value
+    ? Math.min(duration.value - 2, video.currentTime + props.introDuration)
+    : video.currentTime + props.introDuration;
+  video.currentTime = target;
+  showToast(
+    `Đã tua nhanh +${props.introDuration}s`,
+    'Hoàn tác',
+    () => {
+      if (videoRef.value) videoRef.value.currentTime = prevTime;
+    },
+    4000
+  );
+}
+
+function captureScreenshot() {
+  const video = videoRef.value;
+  if (!video || !video.videoWidth) return;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `Movie47_${formatTime(video.currentTime).replace(/:/g, '-')}.png`;
+    a.click();
+    showToast('Đã chụp ảnh khung hình!', '', null, 2500);
+  } catch {
+    showToast('Nguồn phát này không hỗ trợ xuất ảnh trực tiếp.', '', null, 3000);
+  }
+}
+
 function destroyHls() {
+  clearTimeout(outroCountdownTimer);
   if (hlsInstance) {
     hlsInstance.destroy();
     hlsInstance = null;
@@ -293,6 +463,8 @@ function initHls() {
   duration.value = 0;
   bufferedPct.value = 0;
   appliedResume = false;
+  introHandledForEpisode.value = false;
+  outroHandledForEpisode.value = false;
 
   if (activeMode.value !== 'hls' || !props.m3u8Url || !videoRef.value) {
     return;
@@ -443,9 +615,18 @@ function onLoadedMetadata() {
   const video = videoRef.value;
   if (!video) return;
   duration.value = video.duration || 0;
-  if (!appliedResume && props.resumeTime > 5 && (!duration.value || props.resumeTime < duration.value - 10)) {
+  if (!appliedResume && props.resumeTime > 10 && (!duration.value || props.resumeTime < duration.value - 15)) {
     appliedResume = true;
+    introHandledForEpisode.value = true;
     video.currentTime = props.resumeTime;
+    showToast(
+      `Đã tiếp tục từ ${formatTime(props.resumeTime)}`,
+      'Xem từ đầu',
+      () => {
+        if (videoRef.value) videoRef.value.currentTime = 0;
+      },
+      6000
+    );
   }
 }
 
@@ -454,10 +635,46 @@ function onTimeUpdate() {
   if (!video) return;
   currentTime.value = video.currentTime || 0;
   duration.value = video.duration || duration.value || 0;
+
   if (video.buffered.length > 0 && duration.value > 0) {
     const end = video.buffered.end(video.buffered.length - 1);
     bufferedPct.value = Math.min(100, (end / duration.value) * 100);
   }
+
+  // Auto-skip Intro check
+  if (
+    props.autoSkipIntro &&
+    !introHandledForEpisode.value &&
+    duration.value > props.introDuration + 60 &&
+    currentTime.value >= 2 &&
+    currentTime.value < props.introDuration - 5
+  ) {
+    skipIntro(true);
+  }
+
+  // Auto-skip Outro check (90s before end)
+  if (
+    props.autoSkipOutro &&
+    props.hasNext &&
+    !outroHandledForEpisode.value &&
+    duration.value > 240 &&
+    currentTime.value >= duration.value - 90 &&
+    currentTime.value < duration.value - 5
+  ) {
+    outroHandledForEpisode.value = true;
+    showToast(
+      'Đoạn Outro — tự chuyển tập sau 3s',
+      'Hủy',
+      () => {
+        clearTimeout(outroCountdownTimer);
+      },
+      3200
+    );
+    outroCountdownTimer = setTimeout(() => {
+      emit('go-next');
+    }, 3000);
+  }
+
   const now = Date.now();
   if (now - lastEmitTime > 4000) {
     lastEmitTime = now;
@@ -498,12 +715,16 @@ function onKeydown(e) {
   if (e.code === 'Space' || e.key.toLowerCase() === 'k') {
     e.preventDefault();
     togglePlay();
-  } else if (e.key === 'ArrowLeft') {
+  } else if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'j') {
     e.preventDefault();
     seekRelative(-10);
-  } else if (e.key === 'ArrowRight') {
+  } else if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'l') {
     e.preventDefault();
     seekRelative(10);
+  } else if (e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    if (showSkipIntroBtn.value) skipIntro(false);
+    else quickSkipIntroJump();
   } else if (e.key.toLowerCase() === 'f') {
     e.preventDefault();
     toggleFullscreen();
@@ -528,6 +749,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearTimeout(controlsTimer);
+  clearTimeout(toastTimer);
   destroyHls();
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   document.removeEventListener('keydown', onKeydown);

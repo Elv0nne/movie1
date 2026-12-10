@@ -43,9 +43,16 @@
               :mode="playerMode"
               :title="`${movie.name} - ${currentEpisode.name}`"
               :resume-time="savedResumeTime"
+              :has-next="Boolean(nextEpisode)"
+              :auto-skip-intro="autoSkipIntro"
+              :auto-skip-outro="autoSkipOutro"
+              :intro-duration="introDuration"
               @progress="onPlayerProgress"
               @ended="onPlayerEnded"
               @switch-mode="setPlayerMode"
+              @go-next="goToEpisode(nextEpisode)"
+              @toggle-auto-skip-intro="toggleAutoSkipIntro"
+              @toggle-auto-skip-outro="toggleAutoSkipOutro"
             />
             <div v-else class="empty-state-box" style="aspect-ratio: 16/9; justify-content: center">
               <span>Phim này hiện chưa có nguồn phát khả dụng.</span>
@@ -133,6 +140,74 @@
                 </span>
                 <span>{{ favoriteActive ? 'Đã lưu' : 'Lưu phim' }}</span>
               </button>
+
+              <!-- Player Settings Popover -->
+              <div ref="settingsWrapRef" class="a47-settings-wrap">
+                <button
+                  type="button"
+                  class="control-pill-btn"
+                  :class="{ active: settingsOpen || autoSkipIntro || autoSkipOutro }"
+                  title="Cài đặt Player (Bỏ qua Intro/Outro)"
+                  @click="settingsOpen = !settingsOpen"
+                >
+                  <span class="material-icons" style="font-size: 18px">tune</span>
+                  <span>Cài đặt</span>
+                </button>
+
+                <div v-if="settingsOpen" class="a47-menu">
+                  <div class="a47-menu-header">Tự động & Bỏ qua</div>
+
+                  <div class="a47-menu-row" @click="toggleAutoSkipIntro">
+                    <span>Tự động bỏ qua Intro</span>
+                    <button
+                      type="button"
+                      class="a47-switch"
+                      :class="{ 'is-on': autoSkipIntro }"
+                      aria-label="Tự động bỏ qua Intro"
+                    >
+                      <span class="a47-switch-knob"></span>
+                    </button>
+                  </div>
+
+                  <div class="a47-menu-row" @click="toggleAutoSkipOutro">
+                    <span>Tự động qua Outro</span>
+                    <button
+                      type="button"
+                      class="a47-switch"
+                      :class="{ 'is-on': autoSkipOutro }"
+                      aria-label="Tự động qua Outro"
+                    >
+                      <span class="a47-switch-knob"></span>
+                    </button>
+                  </div>
+
+                  <div class="a47-menu-row" @click="toggleAutoNext">
+                    <span>Tự động chuyển tập</span>
+                    <button
+                      type="button"
+                      class="a47-switch"
+                      :class="{ 'is-on': autoNext }"
+                      aria-label="Tự động chuyển tập"
+                    >
+                      <span class="a47-switch-knob"></span>
+                    </button>
+                  </div>
+
+                  <div class="a47-menu-row" style="cursor: default">
+                    <span>Thời lượng Intro</span>
+                    <select
+                      :value="introDuration"
+                      class="hls-select-mini"
+                      @change="setIntroDuration(Number($event.target.value))"
+                    >
+                      <option :value="60">60 giây</option>
+                      <option :value="85">85 giây</option>
+                      <option :value="90">90 giây</option>
+                      <option :value="120">120 giây</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -310,7 +385,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import VideoPlayer from '../components/VideoPlayer.vue';
 import { getMovieDetail, FALLBACK_POSTER } from '../api/kkphim';
@@ -339,8 +414,13 @@ const activeChunk = ref(0);
 const epFilter = ref('');
 const isExpanded = ref(false);
 const isCinemaMode = ref(false);
+const settingsOpen = ref(false);
+const settingsWrapRef = ref(null);
 const playerMode = ref(prefs.value.preferredMode || 'hls');
 const autoNext = computed(() => prefs.value.autoNext !== false);
+const autoSkipIntro = computed(() => Boolean(prefs.value.autoSkipIntro));
+const autoSkipOutro = computed(() => Boolean(prefs.value.autoSkipOutro));
+const introDuration = computed(() => Number(prefs.value.introDuration || 85));
 
 const favoriteActive = computed(() => (movie.value ? isFavorite(movie.value.slug) : false));
 const currentServer = computed(() => episodes.value[activeServerIndex.value] || null);
@@ -411,6 +491,28 @@ function setPlayerMode(mode) {
 function toggleAutoNext() {
   updatePrefs({ autoNext: !autoNext.value });
 }
+
+function toggleAutoSkipIntro() {
+  updatePrefs({ autoSkipIntro: !autoSkipIntro.value });
+}
+
+function toggleAutoSkipOutro() {
+  updatePrefs({ autoSkipOutro: !autoSkipOutro.value });
+}
+
+function setIntroDuration(sec) {
+  updatePrefs({ introDuration: sec });
+}
+
+function handleOutsideSettingsClick(e) {
+  if (settingsOpen.value && settingsWrapRef.value && !settingsWrapRef.value.contains(e.target)) {
+    settingsOpen.value = false;
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('mousedown', handleOutsideSettingsClick);
+});
 
 function toggleCinemaMode() {
   isCinemaMode.value = !isCinemaMode.value;
@@ -546,6 +648,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', handleOutsideSettingsClick);
   document.body.classList.remove('cinema-mode');
 });
 </script>

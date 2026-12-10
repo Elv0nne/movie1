@@ -2502,6 +2502,203 @@ select {
   }
 }
 
+/* Skip Intro / Outro Floating Group & Toast */
+.skip-segment-group {
+  z-index: 25;
+  align-items: center;
+  gap: 6px;
+  transition: bottom 0.2s ease;
+  display: inline-flex;
+  position: absolute;
+  bottom: 74px;
+  right: 18px;
+  pointer-events: auto;
+}
+
+.hls-player-root:not(.controls-visible):not(.is-paused) .skip-segment-group {
+  bottom: 22px;
+}
+
+.skip-segment-btn {
+  color: #111;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 8px;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  transition: background-color 0.2s, transform 0.15s;
+  display: inline-flex;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.48);
+}
+
+.skip-segment-btn:hover {
+  background: #fff;
+  transform: translateY(-1px);
+}
+
+.skip-auto-toggle-btn {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #cbd5e1;
+  cursor: pointer;
+  background: rgba(18, 18, 22, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 8px;
+  justify-content: center;
+  align-items: center;
+  width: 36px;
+  height: 36px;
+  transition: all 0.2s;
+  display: inline-flex;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.48);
+}
+
+.skip-auto-toggle-btn:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+.skip-auto-toggle-btn.active {
+  background: #26a69a;
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.a47-skip-toast {
+  z-index: 30;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #f3f4f6;
+  background: rgba(28, 28, 30, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  display: inline-flex;
+  position: absolute;
+  top: 52px;
+  right: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  pointer-events: auto;
+}
+
+.a47-toast-undo {
+  color: #2dd4bf;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.a47-toast-undo:hover {
+  text-decoration: underline;
+}
+
+/* Player Settings Popover */
+.a47-settings-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.a47-menu {
+  background: rgba(24, 24, 28, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  z-index: 2000;
+  min-width: 270px;
+  color: #f3f4f6;
+  border-radius: 12px;
+  padding: 8px 0;
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
+}
+
+.a47-menu-header {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9ca3af;
+  padding: 6px 14px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.a47-menu-row {
+  cursor: pointer;
+  user-select: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 14px;
+  transition: background-color 0.15s;
+  display: flex;
+  font-size: 0.86rem;
+}
+
+.a47-menu-row:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.a47-switch {
+  cursor: pointer;
+  background: #3a3a3c;
+  border: none;
+  border-radius: 999px;
+  flex-shrink: 0;
+  align-items: center;
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  transition: background-color 0.15s;
+  display: inline-flex;
+  position: relative;
+}
+
+.a47-switch.is-on {
+  background: #26a69a;
+}
+
+.a47-switch-knob {
+  background: #fff;
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  transition: transform 0.15s;
+  transform: translateX(0);
+}
+
+.a47-switch.is-on .a47-switch-knob {
+  transform: translateX(16px);
+}
+
+@media (max-width: 600px) {
+  .skip-segment-group {
+    bottom: 62px;
+    right: 10px;
+  }
+  .skip-segment-btn {
+    padding: 6px 10px;
+    font-size: 0.78rem;
+  }
+  .skip-auto-toggle-btn {
+    width: 32px;
+    height: 32px;
+  }
+}
+
 /* Player Controls Bar */
 .player-controls {
   color: #e0e0e0;
