@@ -873,7 +873,9 @@ export function useLibraryStore() {
     const prevRankId = currentRank.value.id;
     const nextTotal = totalDccState.value + addPts;
     const rawEp = String(episode.name || episode.slug || '').trim();
-    const epLabel = /^tập\b/i.test(rawEp) ? rawEp.replace(/^Tập/i, 'tập') : `tập ${rawEp}`;
+    const epLabel = /^tập\b/i.test(rawEp)
+      ? rawEp.replace(/^Tập\s*0*(\d+)/i, 'tập $1').replace(/^Tập/i, 'tập')
+      : `tập ${rawEp.replace(/^0+(\d+)/, '$1')}`;
     const tx = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       type: 'watch',
