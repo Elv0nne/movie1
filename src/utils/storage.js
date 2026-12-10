@@ -93,11 +93,15 @@ export function useLibraryStore() {
     const watchedEpisodes = new Set(existing?.watchedEpisodes || []);
     watchedEpisodes.add(episode.slug);
 
+    const prevTimeObj = existing?.episodeTimes?.[episode.slug];
+    const safeCurrentTime = Math.floor(currentTime || 0);
+    const safeDuration = Math.floor(duration || prevTimeObj?.duration || 0);
+
     const episodeTimes = { ...(existing?.episodeTimes || {}) };
-    if (currentTime > 0) {
+    if (safeCurrentTime > 0 || safeDuration > 0) {
       episodeTimes[episode.slug] = {
-        currentTime: Math.floor(currentTime),
-        duration: Math.floor(duration || 0)
+        currentTime: safeCurrentTime,
+        duration: safeDuration
       };
     }
 
@@ -107,8 +111,8 @@ export function useLibraryStore() {
       episodeSlug: episode.slug,
       serverIndex,
       serverName,
-      currentTime: Math.floor(currentTime || 0),
-      duration: Math.floor(duration || 0),
+      currentTime: safeCurrentTime,
+      duration: safeDuration,
       watchedEpisodes: Array.from(watchedEpisodes),
       episodeTimes,
       watchedAt: Date.now()

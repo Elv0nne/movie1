@@ -24,15 +24,18 @@
         ref="videoRef"
         playsinline
         preload="auto"
-        crossorigin="anonymous"
         @click="togglePlay"
         @dblclick="toggleFullscreen"
         @play="onPlay"
         @pause="onPause"
+        @canplay="isBuffering = false"
+        @loadeddata="isBuffering = false"
+        @seeked="isBuffering = false"
         @timeupdate="onTimeUpdate"
         @loadedmetadata="onLoadedMetadata"
         @waiting="isBuffering = true"
         @playing="isBuffering = false"
+        @error="onNativeVideoError"
         @ended="$emit('ended')"
       ></video>
 
@@ -174,7 +177,11 @@
         </button>
 
         <div class="hls-controls-bottom" @click.stop>
-          <div class="hls-progress-wrap" @click="seekByClick">
+          <div
+            ref="progressBarRef"
+            class="hls-progress-wrap"
+            @pointerdown="startScrub"
+          >
             <div class="hls-progress-track">
               <div class="hls-progress-buffered" :style="{ width: bufferedPct + '%' }"></div>
               <div class="hls-progress-fill" :style="{ width: progressPct + '%' }"></div>
@@ -307,6 +314,7 @@ const emit = defineEmits([
 
 const videoRef = ref(null);
 const playerRootRef = ref(null);
+const progressBarRef = ref(null);
 
 const isPlaying = ref(false);
 const isBuffering = ref(false);
@@ -446,16 +454,29 @@ function captureScreenshot() {
   }
 }
 
+function safeNum(val) {
+  return Number.isFinite(val) && val > 0 ? val : 0;
+}
+
 function destroyHls() {
   clearTimeout(outroCountdownTimer);
+  outroCountdownTimer = null;
   if (hlsInstance) {
     hlsInstance.destroy();
     hlsInstance = null;
   }
 }
 
+function onNativeVideoError() {
+  if (activeMode.value !== 'hls' || hlsInstance) return;
+  isBuffering.value = false;
+  hlsError.value = 'Trình duyệt không phát được luồng video này. Hãy chuyển sang Embed dự phòng.';
+}
+
 function initHls() {
   destroyHls();
+  isPlaying.value = false;
+  isBuffering.value = false;
   hlsError.value = '';
   levels.value = [];
   selectedLevel.value = -1;
@@ -466,11 +487,17 @@ function initHls() {
   introHandledForEpisode.value = false;
   outroHandledForEpisode.value = false;
 
-  if (activeMode.value !== 'hls' || !props.m3u8Url || !videoRef.value) {
+  if (activeMode.value !== 'hls' || !videoRef.value) {
+    return;
+  }
+  if (!props.m3u8Url) {
+    hlsError.value = 'Tập này không có nguồn phát HLS (.m3u8).';
     return;
   }
 
   const video = videoRef.value;
+  video.volume = volume.value;
+  video.muted = isMuted.value;
   isBuffering.value = true;
 
   if (Hls.isSupported()) {
@@ -541,17 +568,34 @@ function togglePlay() {
 
 function seekRelative(delta) {
   const video = videoRef.value;
-  if (!video || !duration.value) return;
-  video.currentTime = Math.max(0, Math.min(duration.value, video.currentTime + delta));
+  const dur = safeNum(video?.duration) || safeNum(duration.value);
+  if (!video || !dur) return;
+  clearTimeout(outroCountdownTimer);
+  video.currentTime = Math.max(0, Math.min(dur, video.currentTime + delta));
   bumpControls();
 }
 
-function seekByClick(e) {
+function seekToClientX(clientX) {
   const video = videoRef.value;
-  if (!video || !duration.value) return;
-  const rect = e.currentTarget.getBoundingClientRect();
-  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-  video.currentTime = ratio * duration.value;
+  const bar = progressBarRef.value;
+  const dur = safeNum(video?.duration) || safeNum(duration.value);
+  if (!video || !bar || !dur) return;
+  clearTimeout(outroCountdownTimer);
+  const rect = bar.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  video.currentTime = ratio * dur;
+  currentTime.value = video.currentTime;
+}
+
+function startScrub(e) {
+  seekToClientX(e.clientX);
+  const onMove = (ev) => seekToClientX(ev.clientX);
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
 }
 
 function onVolumeChange(e) {
@@ -614,7 +658,7 @@ async function toggleFullscreen() {
 function onLoadedMetadata() {
   const video = videoRef.value;
   if (!video) return;
-  duration.value = video.duration || 0;
+  duration.value = safeNum(video.duration);
   if (!appliedResume && props.resumeTime > 10 && (!duration.value || props.resumeTime < duration.value - 15)) {
     appliedResume = true;
     introHandledForEpisode.value = true;
@@ -633,8 +677,8 @@ function onLoadedMetadata() {
 function onTimeUpdate() {
   const video = videoRef.value;
   if (!video) return;
-  currentTime.value = video.currentTime || 0;
-  duration.value = video.duration || duration.value || 0;
+  currentTime.value = safeNum(video.currentTime);
+  duration.value = safeNum(video.duration) || duration.value;
 
   if (video.buffered.length > 0 && duration.value > 0) {
     const end = video.buffered.end(video.buffered.length - 1);
@@ -691,8 +735,12 @@ function onPlay() {
 function onPause() {
   isPlaying.value = false;
   controlsVisible.value = true;
+  clearTimeout(outroCountdownTimer);
   if (videoRef.value) {
-    emit('progress', { currentTime: videoRef.value.currentTime, duration: videoRef.value.duration });
+    emit('progress', {
+      currentTime: safeNum(videoRef.value.currentTime),
+      duration: safeNum(videoRef.value.duration)
+    });
   }
 }
 
@@ -714,6 +762,9 @@ function onKeydown(e) {
   if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
   if (e.code === 'Space' || e.key.toLowerCase() === 'k') {
     e.preventDefault();
+    if (document.activeElement instanceof HTMLButtonElement) {
+      document.activeElement.blur();
+    }
     togglePlay();
   } else if (e.key === 'ArrowLeft') {
     e.preventDefault();
@@ -721,6 +772,14 @@ function onKeydown(e) {
   } else if (e.key === 'ArrowRight') {
     e.preventDefault();
     seekRelative(5);
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    const nextVol = Math.min(1, Number((volume.value + 0.1).toFixed(2)));
+    onVolumeChange({ target: { value: nextVol } });
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    const nextVol = Math.max(0, Number((volume.value - 0.1).toFixed(2)));
+    onVolumeChange({ target: { value: nextVol } });
   } else if (e.key.toLowerCase() === 'j') {
     e.preventDefault();
     seekRelative(-10);
@@ -744,7 +803,8 @@ watch(
   () => [props.m3u8Url, props.mode],
   () => {
     initHls();
-  }
+  },
+  { flush: 'post' }
 );
 
 onMounted(() => {
