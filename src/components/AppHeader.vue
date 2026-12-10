@@ -214,7 +214,7 @@
               v-if="results.length > 0"
               type="button"
               class="gradient-action-btn"
-              style="height: 32px; font-size: 0.8rem; padding: 0 12px"
+              style="height: 32px; font-size: 0.8rem; padding: 0 12px; white-space: nowrap; flex-shrink: 0"
               @click="submitSearch"
             >
               Xem tất cả <i class="fas fa-arrow-right"></i>
@@ -222,7 +222,7 @@
             <button
               type="button"
               class="control-pill-btn"
-              style="padding: 4px 10px"
+              style="min-height: 32px; padding: 5px 12px; white-space: nowrap; flex-shrink: 0"
               @click="closeLiveSearch"
             >
               Đóng
@@ -399,6 +399,14 @@ function onResultImgError(e) {
     e.target.src = FALLBACK_POSTER;
   }
 }
+
+watch(
+  () => route.fullPath,
+  () => {
+    mobileSearchOpen.value = false;
+    showOverlay.value = false;
+  }
+);
 
 watch(keyword, (val) => {
   const q = val.trim();

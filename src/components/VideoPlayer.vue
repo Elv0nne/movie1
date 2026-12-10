@@ -96,6 +96,7 @@
         @click.stop
       >
         <div
+          class="hls-resume-card"
           style="
             background: #242428;
             border: 1px solid rgba(255, 255, 255, 0.14);
@@ -108,6 +109,7 @@
           "
         >
           <div
+            class="hls-resume-icon"
             style="
               width: 48px;
               height: 48px;
@@ -123,14 +125,14 @@
           >
             <i class="fas fa-play" style="margin-left: 3px; font-size: 18px"></i>
           </div>
-          <div style="color: #e5e7eb; font-size: 0.92rem; line-height: 1.5; margin-bottom: 6px">
+          <div class="hls-resume-text" style="color: #e5e7eb; font-size: 0.92rem; line-height: 1.5; margin-bottom: 6px">
             Hệ thống ghi nhận bạn đã từng xem phim này trước đó!<br />
             Bạn có muốn xem tiếp từ đoạn:
           </div>
-          <div style="color: #ef4444; font-size: 1.35rem; font-weight: 800; margin: 8px 0 18px">
+          <div class="hls-resume-time" style="color: #ef4444; font-size: 1.35rem; font-weight: 800; margin: 8px 0 18px">
             {{ formatTimeFull(resumeTime) }}
           </div>
-          <div style="display: flex; gap: 10px; justify-content: center">
+          <div class="hls-resume-actions" style="display: flex; gap: 10px; justify-content: center">
             <button
               type="button"
               style="
@@ -348,17 +350,17 @@
             </div>
 
             <div class="hls-bar-group">
-              <button type="button" class="hls-ctrl-btn" @click="seekRelative(-5)" title="Tua lại 5s (←)">
+              <button type="button" class="hls-ctrl-btn hls-hide-mobile" @click="seekRelative(-5)" title="Tua lại 5s (←)">
                 <span class="material-icons" style="font-size: 21px">replay_5</span>
               </button>
 
-              <button type="button" class="hls-ctrl-btn" @click="seekRelative(5)" title="Tua tiếp 5s (→)">
+              <button type="button" class="hls-ctrl-btn hls-hide-mobile" @click="seekRelative(5)" title="Tua tiếp 5s (→)">
                 <span class="material-icons" style="font-size: 21px">forward_5</span>
               </button>
 
               <button
                 type="button"
-                class="hls-ctrl-btn"
+                class="hls-ctrl-btn hls-hide-narrow"
                 :title="`Skip OP/ED (+${introDuration}s) (Phím S)`"
                 aria-label="Skip OP/ED"
                 @click="quickSkipIntroJump"
@@ -368,7 +370,7 @@
 
               <button
                 type="button"
-                class="hls-ctrl-btn"
+                class="hls-ctrl-btn hls-hide-mobile"
                 title="Chụp ảnh màn hình"
                 @click="captureScreenshot"
               >
@@ -402,7 +404,7 @@
                 <option :value="2">2.0x</option>
               </select>
 
-              <button type="button" class="hls-ctrl-btn" @click="togglePip" title="Hình trong hình">
+              <button type="button" class="hls-ctrl-btn hls-hide-narrow" @click="togglePip" title="Hình trong hình">
                 <span class="material-icons" style="font-size: 19px">picture_in_picture_alt</span>
               </button>
 

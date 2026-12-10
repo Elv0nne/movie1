@@ -14,7 +14,7 @@
         <button
           type="button"
           class="control-pill-btn"
-          style="border-radius: 50%; width: 36px; height: 36px; justify-content: center; padding: 0"
+          style="border-radius: 50%; width: 36px; height: 36px; justify-content: center; padding: 0; flex-shrink: 0"
           @click="$emit('close')"
         >
           <span class="material-icons">close</span>

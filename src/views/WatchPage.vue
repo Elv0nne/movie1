@@ -385,28 +385,29 @@
   <!-- Quick Report Error Modal -->
   <div
     v-if="reportModalOpen"
-    class="trailer-modal-backdrop"
+    class="modal-backdrop"
     role="dialog"
     aria-modal="true"
     aria-label="Báo lỗi tập phim"
     @click.self="closeReportModal"
   >
-    <div class="trailer-modal-dialog" style="max-width: 480px">
-      <div class="trailer-modal-head">
-        <span style="display: inline-flex; align-items: center; gap: 8px">
+    <div class="modal-card" style="max-width: 480px">
+      <div class="modal-header">
+        <span style="display: inline-flex; align-items: center; gap: 8px; font-weight: 700">
           <span class="material-icons" style="color: #ef4444; font-size: 20px">flag</span>
-          Báo lỗi phát phim — {{ currentEpisode?.name || 'Tập hiện tại' }}
+          Báo lỗi — {{ currentEpisode?.name || 'Tập hiện tại' }}
         </span>
         <button
           type="button"
-          class="trailer-modal-close"
+          class="control-pill-btn"
+          style="border-radius: 50%; width: 36px; height: 36px; padding: 0; justify-content: center; flex-shrink: 0"
           aria-label="Đóng"
           @click="closeReportModal"
         >
           <span class="material-icons">close</span>
         </button>
       </div>
-      <div style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 14px">
         <div v-if="reportSubmitted" style="display: flex; flex-direction: column; gap: 12px; text-align: center; padding: 10px 0">
           <span class="material-icons" style="font-size: 42px; color: #22c55e; margin: 0 auto">check_circle</span>
           <p style="margin: 0; font-weight: 600; color: #fff">Cảm ơn bạn đã báo lỗi!</p>
@@ -443,7 +444,7 @@
               type="button"
               class="control-pill-btn"
               :class="{ active: reportReason === reason }"
-              style="justify-content: center; text-align: center"
+              style="justify-content: center; text-align: center; min-height: 36px"
               @click="reportReason = reason"
             >
               <span>{{ reason }}</span>
