@@ -734,7 +734,7 @@ async function onPlayerProgress({ episodeSlug, currentTime, duration, watchedBuc
         );
       } else {
         showDccToast(
-          `Hoàn thành 85% tập: +${res.pointsEarned} DCC (${res.currentRank.name} • ${res.totalDcc} DCC)`
+          `+${res.pointsEarned} DCC (${res.currentRank.name} • ${res.totalDcc} DCC)`
         );
       }
     }

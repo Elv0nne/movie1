@@ -285,7 +285,7 @@
               </div>
             </div>
             <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); font-size: 0.8rem; color: #9ca3af">
-              Mẹo: Xem thực tế đạt <strong style="color: #4ade80">85% thời lượng</strong> mỗi tập để nhận <strong style="color: #4ade80">+10 DCC</strong> (mỗi tập nhận 1 lần, không tính tua nhanh).
+              Mẹo: Xem thực tế đạt <strong style="color: #4ade80">5/6 thời lượng</strong> mỗi tập để nhận <strong style="color: #4ade80">+10 DCC</strong> (mỗi tập nhận 1 lần, không tính tua nhanh).
             </div>
           </div>
         </div>

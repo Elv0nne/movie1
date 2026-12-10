@@ -805,7 +805,7 @@ export function useLibraryStore() {
     }
 
     const ratio = getEpisodeWatchRatio(movie.slug, episode, safeDur);
-    if (ratio < 0.85) {
+    if (ratio < 5 / 6) {
       return { awarded: false, watchedPct: Math.round(ratio * 100) };
     }
 
@@ -815,7 +815,7 @@ export function useLibraryStore() {
     const tx = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       points: addPts,
-      reason: `Hoàn thành 85% tập: ${movie.name} - ${episode.name || episode.slug}`,
+      reason: `Xem phim: ${movie.name} - ${episode.name || episode.slug}`,
       createdAt: new Date().toISOString()
     };
 
