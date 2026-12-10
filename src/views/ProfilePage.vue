@@ -254,6 +254,21 @@
             <p style="margin: 0; font-size: 0.875rem; color: #9ca3af; line-height: 1.5">
               {{ currentRank.desc }}
             </p>
+            <div style="margin-top: 16px">
+              <button
+                type="button"
+                class="gradient-action-btn"
+                style="padding: 9px 18px; font-size: 0.88rem"
+                :disabled="!canDailyCheckin"
+                :style="!canDailyCheckin ? { opacity: 0.6, cursor: 'default' } : {}"
+                @click="handleDailyCheckin"
+              >
+                <span class="material-icons" style="font-size: 18px; vertical-align: -4px; margin-right: 6px">
+                  {{ canDailyCheckin ? 'login' : 'check_circle' }}
+                </span>
+                {{ canDailyCheckin ? 'Điểm danh hàng ngày (+5 DCC)' : 'Đã điểm danh hôm nay' }}
+              </button>
+            </div>
           </div>
 
           <div class="dcc-panel" style="padding: 20px 22px">
@@ -328,28 +343,47 @@
           </div>
 
           <div class="dcc-panel" style="padding: 20px 22px">
-            <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #fff; margin-bottom: 14px">
-              <span class="material-icons" style="font-size: 20px; color: #4ade80">history_edu</span>
-              Lịch Sử Nhận Điểm DCC
+            <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #0ea5e9; margin-bottom: 14px">
+              <span class="material-icons" style="font-size: 20px; color: #0ea5e9">history</span>
+              Lịch Sử Biến Động Điểm
             </div>
             <div v-if="dccTransactions.length === 0" style="text-align: center; padding: 20px 0; color: #9ca3af; font-size: 0.88rem">
-              Chưa có lịch sử nhận điểm. Hãy xem phim để tích lũy DCC!
+              Chưa có lịch sử biến động điểm. Hãy điểm danh hoặc xem phim để tích lũy DCC!
             </div>
-            <div v-else style="display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto">
+            <div v-else style="display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto">
               <div
                 v-for="tx in dccTransactions"
                 :key="tx.id"
-                style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06)"
+                style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 6px; border-bottom: 1px solid rgba(255,255,255,0.06)"
               >
-                <div style="min-width: 0">
-                  <div style="font-size: 0.86rem; color: #f3f4f6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">
-                    {{ tx.reason }}
+                <div style="display: flex; align-items: center; gap: 12px; min-width: 0">
+                  <div
+                    :style="{
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: '50%',
+                      flexShrink: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: tx.type === 'checkin' || String(tx.reason).includes('Điểm danh') ? '#9333ea' : '#0d9488',
+                      color: '#fff'
+                    }"
+                  >
+                    <span class="material-icons" style="font-size: 18px">
+                      {{ tx.type === 'checkin' || String(tx.reason).includes('Điểm danh') ? 'login' : 'play_arrow' }}
+                    </span>
                   </div>
-                  <div style="font-size: 0.75rem; color: #9ca3af; margin-top: 2px">
-                    {{ formatTxDate(tx.createdAt) }}
+                  <div style="min-width: 0">
+                    <div style="font-size: 0.9rem; font-weight: 600; color: #f3f4f6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">
+                      {{ tx.reason }}
+                    </div>
+                    <div style="font-size: 0.78rem; color: #9ca3af; margin-top: 2px">
+                      {{ formatTxDate(tx.createdAt) }}
+                    </div>
                   </div>
                 </div>
-                <span style="font-weight: 700; color: #4ade80; flex-shrink: 0">+{{ tx.points }} DCC</span>
+                <span style="font-weight: 700; font-size: 0.95rem; color: #22c55e; flex-shrink: 0">+{{ tx.points }}</span>
               </div>
             </div>
           </div>
@@ -604,6 +638,8 @@ const {
   currentRank,
   nextRank,
   dccProgressPercentage,
+  canDailyCheckin,
+  claimDailyCheckin,
   logout,
   updateProfile,
   changePassword,
@@ -649,6 +685,11 @@ watch(
     }
   }
 );
+
+async function handleDailyCheckin() {
+  if (!canDailyCheckin.value) return;
+  await claimDailyCheckin();
+}
 
 function formatTxDate(iso) {
   if (!iso) return '';

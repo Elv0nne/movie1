@@ -85,7 +85,12 @@ const syncingCloud = ref(false);
 const favoritesState = ref(readJson(GUEST_FAVORITES_KEY, []));
 const historyState = ref(readJson(GUEST_HISTORY_KEY, []));
 const statusListState = ref(readJson(GUEST_STATUSES_KEY, []));
-const guestDccInitial = readJson(GUEST_DCC_KEY, { totalDcc: 0, transactions: [], rewardedEpisodes: [] });
+const guestDccInitial = readJson(GUEST_DCC_KEY, {
+  totalDcc: 0,
+  transactions: [],
+  rewardedEpisodes: [],
+  lastCheckin: ''
+});
 const totalDccState = ref(Number(guestDccInitial?.totalDcc || 0));
 const dccTransactionsState = ref(
   Array.isArray(guestDccInitial?.transactions) ? guestDccInitial.transactions : []
@@ -93,6 +98,15 @@ const dccTransactionsState = ref(
 const dccRewardedEpisodesState = ref(
   Array.isArray(guestDccInitial?.rewardedEpisodes) ? guestDccInitial.rewardedEpisodes : []
 );
+const dccLastCheckinState = ref(String(guestDccInitial?.lastCheckin || ''));
+
+function getTodayDateKey() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
 
 function normalizeEpisodeKey(episode) {
   const raw = `${episode?.slug || ''} ${episode?.name || ''}`;
@@ -138,7 +152,8 @@ function persistGuestBuckets() {
   writeJson(GUEST_DCC_KEY, {
     totalDcc: totalDccState.value,
     transactions: dccTransactionsState.value,
-    rewardedEpisodes: dccRewardedEpisodesState.value
+    rewardedEpisodes: dccRewardedEpisodesState.value,
+    lastCheckin: dccLastCheckinState.value
   });
 }
 
@@ -212,6 +227,7 @@ async function loadCloudData(user, fallbackName) {
     dccRewardedEpisodesState.value = Array.isArray(profile.dcc_rewarded_episodes)
       ? profile.dcc_rewarded_episodes
       : [];
+    dccLastCheckinState.value = String(profile.dcc_last_checkin || '');
 
     const [libRes, histRes] = await Promise.all([
       supabase
@@ -364,10 +380,16 @@ export function initAuth() {
         favoritesState.value = readJson(GUEST_FAVORITES_KEY, []);
         historyState.value = readJson(GUEST_HISTORY_KEY, []);
         statusListState.value = readJson(GUEST_STATUSES_KEY, []);
-        const gDcc = readJson(GUEST_DCC_KEY, { totalDcc: 0, transactions: [], rewardedEpisodes: [] });
+        const gDcc = readJson(GUEST_DCC_KEY, {
+          totalDcc: 0,
+          transactions: [],
+          rewardedEpisodes: [],
+          lastCheckin: ''
+        });
         totalDccState.value = Number(gDcc?.totalDcc || 0);
         dccTransactionsState.value = Array.isArray(gDcc?.transactions) ? gDcc.transactions : [];
         dccRewardedEpisodesState.value = Array.isArray(gDcc?.rewardedEpisodes) ? gDcc.rewardedEpisodes : [];
+        dccLastCheckinState.value = String(gDcc?.lastCheckin || '');
       }
     });
   })();
@@ -491,10 +513,16 @@ export function useLibraryStore() {
     favoritesState.value = readJson(GUEST_FAVORITES_KEY, []);
     historyState.value = readJson(GUEST_HISTORY_KEY, []);
     statusListState.value = readJson(GUEST_STATUSES_KEY, []);
-    const gDcc = readJson(GUEST_DCC_KEY, { totalDcc: 0, transactions: [], rewardedEpisodes: [] });
+    const gDcc = readJson(GUEST_DCC_KEY, {
+      totalDcc: 0,
+      transactions: [],
+      rewardedEpisodes: [],
+      lastCheckin: ''
+    });
     totalDccState.value = Number(gDcc?.totalDcc || 0);
     dccTransactionsState.value = Array.isArray(gDcc?.transactions) ? gDcc.transactions : [];
     dccRewardedEpisodesState.value = Array.isArray(gDcc?.rewardedEpisodes) ? gDcc.rewardedEpisodes : [];
+    dccLastCheckinState.value = String(gDcc?.lastCheckin || '');
   }
 
   async function updateProfile({ name, bio, avatar }) {
@@ -812,10 +840,13 @@ export function useLibraryStore() {
     const addPts = 10;
     const prevRankId = currentRank.value.id;
     const nextTotal = totalDccState.value + addPts;
+    const rawEp = String(episode.name || episode.slug || '').trim();
+    const epLabel = /^tập\b/i.test(rawEp) ? rawEp.replace(/^Tập/i, 'tập') : `tập ${rawEp}`;
     const tx = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      type: 'watch',
       points: addPts,
-      reason: `Xem phim: ${movie.name} - ${episode.name || episode.slug}`,
+      reason: `Xem xong ${epLabel} phim: ${movie.name}`,
       createdAt: new Date().toISOString()
     };
 
@@ -846,6 +877,50 @@ export function useLibraryStore() {
     };
   }
 
+  const canDailyCheckin = computed(() => dccLastCheckinState.value !== getTodayDateKey());
+
+  async function claimDailyCheckin() {
+    const today = getTodayDateKey();
+    if (dccLastCheckinState.value === today) {
+      return { awarded: false, alreadyCheckedIn: true };
+    }
+    const addPts = 5;
+    const prevRankId = currentRank.value.id;
+    const nextTotal = totalDccState.value + addPts;
+    const tx = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      type: 'checkin',
+      points: addPts,
+      reason: 'Điểm danh hàng ngày',
+      createdAt: new Date().toISOString()
+    };
+
+    dccLastCheckinState.value = today;
+    totalDccState.value = nextTotal;
+    dccTransactionsState.value = [tx, ...dccTransactionsState.value].slice(0, 40);
+    persistGuestBuckets();
+
+    if (currentUserState.value) {
+      await supabase
+        .from('movie_profiles')
+        .update({
+          total_dcc: totalDccState.value,
+          dcc_transactions: dccTransactionsState.value,
+          dcc_last_checkin: dccLastCheckinState.value
+        })
+        .eq('id', currentUserState.value.id);
+    }
+
+    const newRank = currentRank.value;
+    return {
+      awarded: true,
+      pointsEarned: addPts,
+      totalDcc: nextTotal,
+      rankedUp: newRank.id > prevRankId,
+      currentRank: newRank
+    };
+  }
+
   return {
     currentUser,
     isAuthenticated,
@@ -861,6 +936,8 @@ export function useLibraryStore() {
     currentRank,
     nextRank,
     dccProgressPercentage,
+    canDailyCheckin,
+    claimDailyCheckin,
     getEpisodeWatchRatio,
     isEpisodeDccRewarded,
     checkAndAwardEpisodeDcc,
