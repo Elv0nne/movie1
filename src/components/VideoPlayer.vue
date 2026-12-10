@@ -18,6 +18,7 @@
       class="hls-player-root"
       :class="{ 'is-paused': !isPlaying, 'controls-visible': controlsVisible }"
       @mousemove="bumpControls"
+      @mouseleave="hideControls"
       @touchstart="bumpControls"
     >
       <video
@@ -65,50 +66,6 @@
           @click.stop="runToastAction"
         >
           {{ toastState.actionLabel }}
-        </button>
-      </div>
-
-      <!-- Skip Intro Floating Group -->
-      <div v-if="showSkipIntroBtn" class="skip-segment-group">
-        <button
-          type="button"
-          class="skip-segment-btn"
-          title="Bỏ qua đoạn mở đầu (Phím S)"
-          @click.stop="skipIntro(false)"
-        >
-          <span>Bỏ qua Intro</span>
-          <span class="material-icons" style="font-size: 18px">fast_forward</span>
-        </button>
-        <button
-          type="button"
-          class="skip-auto-toggle-btn"
-          :class="{ active: autoSkipIntro }"
-          :title="autoSkipIntro ? 'Tắt tự động bỏ qua Intro' : 'Bật tự động bỏ qua Intro'"
-          @click.stop="$emit('toggle-auto-skip-intro')"
-        >
-          <span class="material-icons" style="font-size: 18px">bolt</span>
-        </button>
-      </div>
-
-      <!-- Skip Outro / Next Episode Floating Group -->
-      <div v-else-if="showSkipOutroBtn" class="skip-segment-group">
-        <button
-          type="button"
-          class="skip-segment-btn"
-          title="Bỏ qua Outro và chuyển tập tiếp theo"
-          @click.stop="$emit('go-next')"
-        >
-          <span>Tập tiếp theo</span>
-          <span class="material-icons" style="font-size: 18px">skip_next</span>
-        </button>
-        <button
-          type="button"
-          class="skip-auto-toggle-btn"
-          :class="{ active: autoSkipOutro }"
-          :title="autoSkipOutro ? 'Tắt tự động qua Outro' : 'Bật tự động qua Outro'"
-          @click.stop="$emit('toggle-auto-skip-outro')"
-        >
-          <span class="material-icons" style="font-size: 18px">bolt</span>
         </button>
       </div>
 
@@ -297,20 +254,10 @@ const props = defineProps({
   mode: { type: String, default: 'hls' },
   title: { type: String, default: '' },
   resumeTime: { type: Number, default: 0 },
-  hasNext: { type: Boolean, default: false },
-  autoSkipIntro: { type: Boolean, default: false },
-  autoSkipOutro: { type: Boolean, default: false },
   introDuration: { type: Number, default: 90 }
 });
 
-const emit = defineEmits([
-  'progress',
-  'ended',
-  'switch-mode',
-  'go-next',
-  'toggle-auto-skip-intro',
-  'toggle-auto-skip-outro'
-]);
+const emit = defineEmits(['progress', 'ended', 'switch-mode']);
 
 const videoRef = ref(null);
 const playerRootRef = ref(null);
@@ -329,10 +276,6 @@ const levels = ref([]);
 const selectedLevel = ref(-1);
 const isFullscreen = ref(false);
 const controlsVisible = ref(true);
-
-const introHandledForEpisode = ref(false);
-const outroHandledForEpisode = ref(false);
-let outroCountdownTimer = null;
 
 const toastState = reactive({
   visible: false,
@@ -356,17 +299,6 @@ const activeMode = computed(() => {
 const progressPct = computed(() => {
   if (!duration.value) return 0;
   return Math.min(100, (currentTime.value / duration.value) * 100);
-});
-
-const showSkipIntroBtn = computed(() => {
-  if (activeMode.value !== 'hls' || hlsError.value) return false;
-  if (introHandledForEpisode.value) return false;
-  return duration.value > props.introDuration + 60 && currentTime.value >= 2 && currentTime.value < props.introDuration;
-});
-
-const showSkipOutroBtn = computed(() => {
-  if (activeMode.value !== 'hls' || hlsError.value || !props.hasNext) return false;
-  return duration.value > 240 && currentTime.value >= duration.value - 90 && currentTime.value < duration.value - 2;
 });
 
 function showToast(message, actionLabel = '', actionFn = null, durationMs = 5000) {
@@ -397,23 +329,6 @@ function formatTime(sec) {
     return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   }
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-function skipIntro(isAuto = false) {
-  const video = videoRef.value;
-  if (!video) return;
-  const prevTime = video.currentTime;
-  const target = Math.min(duration.value ? duration.value - 5 : props.introDuration, props.introDuration);
-  introHandledForEpisode.value = true;
-  video.currentTime = target;
-  showToast(
-    isAuto ? `Đã tự động bỏ qua Intro (${formatTime(target)})` : `Đã bỏ qua Intro (${formatTime(target)})`,
-    'Hoàn tác',
-    () => {
-      if (videoRef.value) videoRef.value.currentTime = prevTime;
-    },
-    5500
-  );
 }
 
 function quickSkipIntroJump() {
@@ -459,8 +374,6 @@ function safeNum(val) {
 }
 
 function destroyHls() {
-  clearTimeout(outroCountdownTimer);
-  outroCountdownTimer = null;
   if (hlsInstance) {
     hlsInstance.destroy();
     hlsInstance = null;
@@ -484,8 +397,6 @@ function initHls() {
   duration.value = 0;
   bufferedPct.value = 0;
   appliedResume = false;
-  introHandledForEpisode.value = false;
-  outroHandledForEpisode.value = false;
 
   if (activeMode.value !== 'hls' || !videoRef.value) {
     return;
@@ -570,7 +481,6 @@ function seekRelative(delta) {
   const video = videoRef.value;
   const dur = safeNum(video?.duration) || safeNum(duration.value);
   if (!video || !dur) return;
-  clearTimeout(outroCountdownTimer);
   video.currentTime = Math.max(0, Math.min(dur, video.currentTime + delta));
   bumpControls();
 }
@@ -580,7 +490,6 @@ function seekToClientX(clientX) {
   const bar = progressBarRef.value;
   const dur = safeNum(video?.duration) || safeNum(duration.value);
   if (!video || !bar || !dur) return;
-  clearTimeout(outroCountdownTimer);
   const rect = bar.getBoundingClientRect();
   const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
   video.currentTime = ratio * dur;
@@ -661,7 +570,6 @@ function onLoadedMetadata() {
   duration.value = safeNum(video.duration);
   if (!appliedResume && props.resumeTime > 10 && (!duration.value || props.resumeTime < duration.value - 15)) {
     appliedResume = true;
-    introHandledForEpisode.value = true;
     video.currentTime = props.resumeTime;
     showToast(
       `Đã tiếp tục từ ${formatTime(props.resumeTime)}`,
@@ -685,40 +593,6 @@ function onTimeUpdate() {
     bufferedPct.value = Math.min(100, (end / duration.value) * 100);
   }
 
-  // Auto-skip Intro check
-  if (
-    props.autoSkipIntro &&
-    !introHandledForEpisode.value &&
-    duration.value > props.introDuration + 60 &&
-    currentTime.value >= 2 &&
-    currentTime.value < props.introDuration - 5
-  ) {
-    skipIntro(true);
-  }
-
-  // Auto-skip Outro check (90s before end)
-  if (
-    props.autoSkipOutro &&
-    props.hasNext &&
-    !outroHandledForEpisode.value &&
-    duration.value > 240 &&
-    currentTime.value >= duration.value - 90 &&
-    currentTime.value < duration.value - 5
-  ) {
-    outroHandledForEpisode.value = true;
-    showToast(
-      'Đoạn Outro — tự chuyển tập sau 3s',
-      'Hủy',
-      () => {
-        clearTimeout(outroCountdownTimer);
-      },
-      3200
-    );
-    outroCountdownTimer = setTimeout(() => {
-      emit('go-next');
-    }, 3000);
-  }
-
   const now = Date.now();
   if (now - lastEmitTime > 4000) {
     lastEmitTime = now;
@@ -735,7 +609,6 @@ function onPlay() {
 function onPause() {
   isPlaying.value = false;
   controlsVisible.value = true;
-  clearTimeout(outroCountdownTimer);
   if (videoRef.value) {
     emit('progress', {
       currentTime: safeNum(videoRef.value.currentTime),
@@ -744,12 +617,19 @@ function onPause() {
   }
 }
 
+function hideControls() {
+  clearTimeout(controlsTimer);
+  if (isPlaying.value) {
+    controlsVisible.value = false;
+  }
+}
+
 function bumpControls() {
   controlsVisible.value = true;
   clearTimeout(controlsTimer);
   controlsTimer = setTimeout(() => {
     if (isPlaying.value) controlsVisible.value = false;
-  }, 2600);
+  }, 2200);
 }
 
 function onFullscreenChange() {
@@ -788,8 +668,7 @@ function onKeydown(e) {
     seekRelative(10);
   } else if (e.key.toLowerCase() === 's') {
     e.preventDefault();
-    if (showSkipIntroBtn.value) skipIntro(false);
-    else quickSkipIntroJump();
+    quickSkipIntroJump();
   } else if (e.key.toLowerCase() === 'f') {
     e.preventDefault();
     toggleFullscreen();

@@ -2346,6 +2346,10 @@ select {
   user-select: none;
 }
 
+.hls-player-root:not(.controls-visible):not(.is-paused) {
+  cursor: none;
+}
+
 .hls-controls-overlay {
   position: absolute;
   inset: 0;
@@ -2358,7 +2362,6 @@ select {
   pointer-events: none;
 }
 
-.hls-player-root:hover .hls-controls-overlay,
 .hls-player-root.controls-visible .hls-controls-overlay,
 .hls-player-root.is-paused .hls-controls-overlay {
   opacity: 1;

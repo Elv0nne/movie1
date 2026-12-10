@@ -43,16 +43,10 @@
               :mode="playerMode"
               :title="`${movie.name} - ${currentEpisode.name}`"
               :resume-time="savedResumeTime"
-              :has-next="Boolean(nextEpisode)"
-              :auto-skip-intro="autoSkipIntro"
-              :auto-skip-outro="autoSkipOutro"
               :intro-duration="introDuration"
               @progress="onPlayerProgress"
               @ended="onPlayerEnded"
               @switch-mode="setPlayerMode"
-              @go-next="goToEpisode(nextEpisode)"
-              @toggle-auto-skip-intro="toggleAutoSkipIntro"
-              @toggle-auto-skip-outro="toggleAutoSkipOutro"
             />
             <div v-else class="empty-state-box" style="aspect-ratio: 16/9; justify-content: center">
               <span>Phim này hiện chưa có nguồn phát khả dụng.</span>
@@ -146,8 +140,8 @@
                 <button
                   type="button"
                   class="control-pill-btn"
-                  :class="{ active: settingsOpen || autoSkipIntro || autoSkipOutro }"
-                  title="Cài đặt Player (Bỏ qua Intro/Outro)"
+                  :class="{ active: settingsOpen }"
+                  title="Cài đặt Player"
                   @click="settingsOpen = !settingsOpen"
                 >
                   <span class="material-icons" style="font-size: 18px">tune</span>
@@ -155,31 +149,7 @@
                 </button>
 
                 <div v-if="settingsOpen" class="a47-menu">
-                  <div class="a47-menu-header">Tự động & Bỏ qua</div>
-
-                  <div class="a47-menu-row" @click="toggleAutoSkipIntro">
-                    <span>Tự động bỏ qua Intro</span>
-                    <button
-                      type="button"
-                      class="a47-switch"
-                      :class="{ 'is-on': autoSkipIntro }"
-                      aria-label="Tự động bỏ qua Intro"
-                    >
-                      <span class="a47-switch-knob"></span>
-                    </button>
-                  </div>
-
-                  <div class="a47-menu-row" @click="toggleAutoSkipOutro">
-                    <span>Tự động qua Outro</span>
-                    <button
-                      type="button"
-                      class="a47-switch"
-                      :class="{ 'is-on': autoSkipOutro }"
-                      aria-label="Tự động qua Outro"
-                    >
-                      <span class="a47-switch-knob"></span>
-                    </button>
-                  </div>
+                  <div class="a47-menu-header">Cài đặt phát</div>
 
                   <div class="a47-menu-row" @click="toggleAutoNext">
                     <span>Tự động chuyển tập</span>
@@ -194,7 +164,7 @@
                   </div>
 
                   <div class="a47-menu-row" style="cursor: default">
-                    <span>Thời lượng Intro</span>
+                    <span>Tua nhanh Skip OP/ED</span>
                     <select
                       :value="introDuration"
                       class="hls-select-mini"
@@ -418,8 +388,6 @@ const settingsOpen = ref(false);
 const settingsWrapRef = ref(null);
 const playerMode = ref(prefs.value.preferredMode || 'hls');
 const autoNext = computed(() => prefs.value.autoNext !== false);
-const autoSkipIntro = computed(() => Boolean(prefs.value.autoSkipIntro));
-const autoSkipOutro = computed(() => Boolean(prefs.value.autoSkipOutro));
 const introDuration = computed(() => Number(prefs.value.introDuration || 90));
 
 const favoriteActive = computed(() => (movie.value ? isFavorite(movie.value.slug) : false));
@@ -490,14 +458,6 @@ function setPlayerMode(mode) {
 
 function toggleAutoNext() {
   updatePrefs({ autoNext: !autoNext.value });
-}
-
-function toggleAutoSkipIntro() {
-  updatePrefs({ autoSkipIntro: !autoSkipIntro.value });
-}
-
-function toggleAutoSkipOutro() {
-  updatePrefs({ autoSkipOutro: !autoSkipOutro.value });
 }
 
 function setIntroDuration(sec) {
