@@ -56,6 +56,150 @@
         <i class="fas fa-spinner fa-spin fa-3x" style="color: #ff5722"></i>
       </div>
 
+      <!-- Resume Modal (Xem tiếp / Từ đầu) -->
+      <div
+        v-if="showResumeModal"
+        style="
+          position: absolute;
+          inset: 0;
+          z-index: 35;
+          background: rgba(0, 0, 0, 0.72);
+          backdrop-filter: blur(4px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 16px;
+        "
+        @click.stop
+      >
+        <div
+          style="
+            background: #242428;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 16px;
+            padding: 24px 26px;
+            max-width: 380px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+          "
+        >
+          <div
+            style="
+              width: 48px;
+              height: 48px;
+              border-radius: 50%;
+              background: #ef2323;
+              color: #fff;
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              margin-bottom: 14px;
+              box-shadow: 0 6px 18px rgba(239, 35, 35, 0.45);
+            "
+          >
+            <i class="fas fa-play" style="margin-left: 3px; font-size: 18px"></i>
+          </div>
+          <div style="color: #e5e7eb; font-size: 0.92rem; line-height: 1.5; margin-bottom: 6px">
+            Hệ thống ghi nhận bạn đã từng xem phim này trước đó!<br />
+            Bạn có muốn xem tiếp từ đoạn:
+          </div>
+          <div style="color: #ef4444; font-size: 1.35rem; font-weight: 800; margin: 8px 0 18px">
+            {{ formatTimeFull(resumeTime) }}
+          </div>
+          <div style="display: flex; gap: 10px; justify-content: center">
+            <button
+              type="button"
+              style="
+                flex: 1;
+                height: 40px;
+                border-radius: 8px;
+                border: none;
+                background: #ef2323;
+                color: #fff;
+                font-weight: 700;
+                font-size: 0.92rem;
+                cursor: pointer;
+              "
+              @click="confirmResume(true)"
+            >
+              Xem tiếp
+            </button>
+            <button
+              type="button"
+              style="
+                flex: 1;
+                height: 40px;
+                border-radius: 8px;
+                border: 1px solid rgba(255, 255, 255, 0.16);
+                background: #3a3a40;
+                color: #f3f4f6;
+                font-weight: 700;
+                font-size: 0.92rem;
+                cursor: pointer;
+              "
+              @click="confirmResume(false)"
+            >
+              Từ đầu
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Next Episode Floating Card (End of Episode) -->
+      <div
+        v-if="showNextEpisodeCard"
+        style="
+          position: absolute;
+          top: 52px;
+          right: 16px;
+          z-index: 28;
+          background: rgba(24, 24, 28, 0.94);
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          border-radius: 14px;
+          padding: 14px 16px;
+          min-width: 195px;
+          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+          pointer-events: auto;
+        "
+        @click.stop
+      >
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px">
+          <div style="display: flex; align-items: center; gap: 6px; color: #cbd5e1; font-size: 0.84rem">
+            <span class="material-icons" style="font-size: 18px">tv</span>
+            <span>Tập tiếp theo</span>
+          </div>
+          <button
+            type="button"
+            style="background: transparent; border: none; color: #94a3b8; cursor: pointer; padding: 0; display: inline-flex"
+            aria-label="Đóng"
+            @click="nextCardDismissed = true"
+          >
+            <span class="material-icons" style="font-size: 18px">close</span>
+          </button>
+        </div>
+        <div style="color: #ef4444; font-size: 1.05rem; font-weight: 800; margin-bottom: 10px">
+          {{ nextEpisodeName || 'Tập sau' }}
+        </div>
+        <button
+          type="button"
+          style="
+            width: 100%;
+            height: 36px;
+            border-radius: 8px;
+            border: none;
+            background: #ef2323;
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.88rem;
+            cursor: pointer;
+          "
+          @click="$emit('go-next')"
+        >
+          Xem ngay
+        </button>
+      </div>
+
       <!-- Skip / Resume / Screenshot Toast -->
       <div v-if="toastState.visible" class="a47-skip-toast">
         <span>{{ toastState.message }}</span>
@@ -254,10 +398,12 @@ const props = defineProps({
   mode: { type: String, default: 'hls' },
   title: { type: String, default: '' },
   resumeTime: { type: Number, default: 0 },
+  hasNext: { type: Boolean, default: false },
+  nextEpisodeName: { type: String, default: '' },
   introDuration: { type: Number, default: 90 }
 });
 
-const emit = defineEmits(['progress', 'ended', 'switch-mode']);
+const emit = defineEmits(['progress', 'ended', 'switch-mode', 'go-next']);
 
 const videoRef = ref(null);
 const playerRootRef = ref(null);
@@ -276,6 +422,8 @@ const levels = ref([]);
 const selectedLevel = ref(-1);
 const isFullscreen = ref(false);
 const controlsVisible = ref(true);
+const showResumeModal = ref(false);
+const nextCardDismissed = ref(false);
 
 const toastState = reactive({
   visible: false,
@@ -299,6 +447,13 @@ const activeMode = computed(() => {
 const progressPct = computed(() => {
   if (!duration.value) return 0;
   return Math.min(100, (currentTime.value / duration.value) * 100);
+});
+
+const showNextEpisodeCard = computed(() => {
+  if (activeMode.value !== 'hls' || hlsError.value || !props.hasNext || nextCardDismissed.value) {
+    return false;
+  }
+  return duration.value > 180 && currentTime.value >= duration.value - 60 && currentTime.value < duration.value;
 });
 
 function showToast(message, actionLabel = '', actionFn = null, durationMs = 5000) {
@@ -331,6 +486,22 @@ function formatTime(sec) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+function formatTimeFull(sec) {
+  if (!sec || !Number.isFinite(sec)) return '00:00:00';
+  const total = Math.floor(sec);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function confirmResume(resume) {
+  showResumeModal.value = false;
+  const video = videoRef.value;
+  if (!video) return;
+  video.currentTime = resume ? props.resumeTime : 0;
+  video.play().catch(() => {});
+}
 function quickSkipIntroJump() {
   const video = videoRef.value;
   if (!video) return;
@@ -397,6 +568,8 @@ function initHls() {
   duration.value = 0;
   bufferedPct.value = 0;
   appliedResume = false;
+  showResumeModal.value = false;
+  nextCardDismissed.value = false;
 
   if (activeMode.value !== 'hls' || !videoRef.value) {
     return;
@@ -570,15 +743,8 @@ function onLoadedMetadata() {
   duration.value = safeNum(video.duration);
   if (!appliedResume && props.resumeTime > 10 && (!duration.value || props.resumeTime < duration.value - 15)) {
     appliedResume = true;
-    video.currentTime = props.resumeTime;
-    showToast(
-      `Đã tiếp tục từ ${formatTime(props.resumeTime)}`,
-      'Xem từ đầu',
-      () => {
-        if (videoRef.value) videoRef.value.currentTime = 0;
-      },
-      6000
-    );
+    video.pause();
+    showResumeModal.value = true;
   }
 }
 

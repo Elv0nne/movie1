@@ -43,10 +43,13 @@
               :mode="playerMode"
               :title="`${movie.name} - ${currentEpisode.name}`"
               :resume-time="savedResumeTime"
+              :has-next="Boolean(nextEpisode)"
+              :next-episode-name="nextEpisode?.name || ''"
               :intro-duration="introDuration"
               @progress="onPlayerProgress"
               @ended="onPlayerEnded"
               @switch-mode="setPlayerMode"
+              @go-next="goToEpisode(nextEpisode)"
             />
             <div v-else class="empty-state-box" style="aspect-ratio: 16/9; justify-content: center">
               <span>Phim này hiện chưa có nguồn phát khả dụng.</span>

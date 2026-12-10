@@ -158,7 +158,7 @@
               v-model="regForm.name"
               type="text"
               class="filter-select"
-              placeholder="Ví dụ: Minh Anh"
+              placeholder="Ví dụ: Elvonne, Koha, ..."
               autocomplete="name"
               required
             />
