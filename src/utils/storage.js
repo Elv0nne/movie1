@@ -28,7 +28,7 @@ const prefsState = ref(
     autoNext: true,
     autoSkipIntro: false,
     autoSkipOutro: false,
-    introDuration: 85,
+    introDuration: 90,
     preferredMode: 'hls'
   })
 );

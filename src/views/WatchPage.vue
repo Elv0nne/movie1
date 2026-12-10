@@ -420,7 +420,7 @@ const playerMode = ref(prefs.value.preferredMode || 'hls');
 const autoNext = computed(() => prefs.value.autoNext !== false);
 const autoSkipIntro = computed(() => Boolean(prefs.value.autoSkipIntro));
 const autoSkipOutro = computed(() => Boolean(prefs.value.autoSkipOutro));
-const introDuration = computed(() => Number(prefs.value.introDuration || 85));
+const introDuration = computed(() => Number(prefs.value.introDuration || 90));
 
 const favoriteActive = computed(() => (movie.value ? isFavorite(movie.value.slug) : false));
 const currentServer = computed(() => episodes.value[activeServerIndex.value] || null);

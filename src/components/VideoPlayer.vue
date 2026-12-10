@@ -187,24 +187,6 @@
                 <span class="material-icons">{{ isPlaying ? 'pause' : 'play_arrow' }}</span>
               </button>
 
-              <button type="button" class="hls-ctrl-btn" @click="seekRelative(-10)" title="Lùi 10 giây">
-                <span class="material-icons" style="font-size: 20px">replay_10</span>
-              </button>
-
-              <button type="button" class="hls-ctrl-btn" @click="seekRelative(10)" title="Tua tới 10 giây">
-                <span class="material-icons" style="font-size: 20px">forward_10</span>
-              </button>
-
-              <button
-                type="button"
-                class="hls-ctrl-btn"
-                style="background: rgba(255, 87, 34, 0.22); border: 1px solid rgba(255, 87, 34, 0.45); color: #ffab91"
-                :title="`Tua nhanh +${introDuration}s (Bỏ qua OP/ED)`"
-                @click="quickSkipIntroJump"
-              >
-                +{{ introDuration }}s
-              </button>
-
               <button type="button" class="hls-ctrl-btn" @click="toggleMute" title="Tắt/Bật tiếng (M)">
                 <span class="material-icons" style="font-size: 20px">
                   {{ isMuted || volume === 0 ? 'volume_off' : volume < 0.5 ? 'volume_down' : 'volume_up' }}
@@ -227,6 +209,24 @@
             </div>
 
             <div class="hls-bar-group">
+              <button type="button" class="hls-ctrl-btn" @click="seekRelative(-5)" title="Tua lại 5s (←)">
+                <span class="material-icons" style="font-size: 21px">replay_5</span>
+              </button>
+
+              <button type="button" class="hls-ctrl-btn" @click="seekRelative(5)" title="Tua tiếp 5s (→)">
+                <span class="material-icons" style="font-size: 21px">forward_5</span>
+              </button>
+
+              <button
+                type="button"
+                class="hls-ctrl-btn"
+                :title="`Skip OP/ED (+${introDuration}s) (Phím S)`"
+                aria-label="Skip OP/ED"
+                @click="quickSkipIntroJump"
+              >
+                <span class="material-icons" style="font-size: 23px">skip_next</span>
+              </button>
+
               <button
                 type="button"
                 class="hls-ctrl-btn"
@@ -293,7 +293,7 @@ const props = defineProps({
   hasNext: { type: Boolean, default: false },
   autoSkipIntro: { type: Boolean, default: false },
   autoSkipOutro: { type: Boolean, default: false },
-  introDuration: { type: Number, default: 85 }
+  introDuration: { type: Number, default: 90 }
 });
 
 const emit = defineEmits([
@@ -715,10 +715,16 @@ function onKeydown(e) {
   if (e.code === 'Space' || e.key.toLowerCase() === 'k') {
     e.preventDefault();
     togglePlay();
-  } else if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'j') {
+  } else if (e.key === 'ArrowLeft') {
+    e.preventDefault();
+    seekRelative(-5);
+  } else if (e.key === 'ArrowRight') {
+    e.preventDefault();
+    seekRelative(5);
+  } else if (e.key.toLowerCase() === 'j') {
     e.preventDefault();
     seekRelative(-10);
-  } else if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'l') {
+  } else if (e.key.toLowerCase() === 'l') {
     e.preventDefault();
     seekRelative(10);
   } else if (e.key.toLowerCase() === 's') {
