@@ -1,6 +1,6 @@
-# Movie47 - Web Xem Phim Online (KKPhim API)
+# Movie47 - Web Xem Phim Online
 
-Ứng dụng web xem phim trực tuyến xây dựng bằng **Vue 3 + Vite + HLS.js**, tái hiện giao diện dark theme hiện đại, mượt mà trên Desktop, Tablet và Mobile, tích hợp dữ liệu phim thời gian thực từ **KKPhim API (`phimapi.com`)**.
+Ứng dụng web xem phim trực tuyến xây dựng bằng **Vue 3 + Vite + HLS.js**, tái hiện giao diện dark theme hiện đại, mượt mà trên Desktop, Tablet và Mobile.
 
 ## Tính năng chính
 

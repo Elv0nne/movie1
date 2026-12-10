@@ -47,7 +47,7 @@
       </div>
 
       <div class="footer-bottom">
-        © {{ new Date().getFullYear() }} Movie47 — Dữ liệu phim cung cấp bởi KKPhim API. Trình phát HLS mượt mà, không quảng cáo.
+        © {{ new Date().getFullYear() }} Movie47 — Xem phim trực tuyến chất lượng cao, trình phát HLS mượt mà, không quảng cáo.
       </div>
     </div>
   </footer>
