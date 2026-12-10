@@ -4,6 +4,7 @@ import MovieDetailPage from '../views/MovieDetailPage.vue';
 import WatchPage from '../views/WatchPage.vue';
 import CatalogPage from '../views/CatalogPage.vue';
 import ProfilePage from '../views/ProfilePage.vue';
+import AuthPage from '../views/AuthPage.vue';
 
 const routes = [
   { path: '/', name: 'home', component: HomePage },
@@ -16,6 +17,8 @@ const routes = [
   { path: '/tim-kiem', name: 'search', component: CatalogPage },
   { path: '/filter', name: 'filter', component: CatalogPage },
   { path: '/profile', name: 'profile', component: ProfilePage },
+  { path: '/auth/login', name: 'login', component: AuthPage },
+  { path: '/auth/register', name: 'register', component: AuthPage },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ];
 

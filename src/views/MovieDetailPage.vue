@@ -118,6 +118,19 @@
                 <span>{{ favoriteActive ? 'Đã lưu vào tủ' : 'Lưu vào tủ phim' }}</span>
               </button>
 
+              <select
+                :value="currentStatus"
+                class="filter-select"
+                style="width: auto; min-width: 155px; height: 44px; background: rgba(255,255,255,0.08)"
+                aria-label="Trạng thái xem"
+                @change="onStatusChange($event.target.value)"
+              >
+                <option value="">+ Danh sách xem</option>
+                <option v-for="st in watchStatuses" :key="st.key" :value="st.key">
+                  {{ st.label }}
+                </option>
+              </select>
+
               <button
                 v-if="trailerEmbedUrl"
                 type="button"
@@ -292,11 +305,20 @@ import {
   getNewUpdates,
   FALLBACK_POSTER
 } from '../api/kkphim';
-import { useLibraryStore } from '../utils/storage';
+import { useLibraryStore, WATCH_STATUSES } from '../utils/storage';
 
 const route = useRoute();
 const router = useRouter();
-const { isFavorite, toggleFavorite, getMovieProgress, isEpisodeWatched } = useLibraryStore();
+const {
+  isFavorite,
+  toggleFavorite,
+  getMovieProgress,
+  isEpisodeWatched,
+  getMovieStatus,
+  setMovieStatus
+} = useLibraryStore();
+
+const watchStatuses = WATCH_STATUSES;
 
 const movie = ref(null);
 const episodes = ref([]);
@@ -309,6 +331,7 @@ const showTrailer = ref(false);
 const copied = ref(false);
 
 const favoriteActive = computed(() => (movie.value ? isFavorite(movie.value.slug) : false));
+const currentStatus = computed(() => (movie.value ? getMovieStatus(movie.value.slug) : ''));
 const savedProgress = computed(() => (movie.value ? getMovieProgress(movie.value.slug) : null));
 
 const typeRouteSlug = computed(() => {
@@ -360,6 +383,10 @@ function formatPeople(list) {
 
 function handleToggleFavorite() {
   if (movie.value) toggleFavorite(movie.value);
+}
+
+function onStatusChange(val) {
+  if (movie.value) setMovieStatus(movie.value, val);
 }
 
 function watchMovie(epSlug) {

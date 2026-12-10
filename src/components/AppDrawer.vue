@@ -23,6 +23,26 @@
         <span>Tủ phim & Lịch sử</span>
       </button>
 
+      <button
+        v-if="!isAuthenticated"
+        type="button"
+        class="drawer-item"
+        @click="go('/auth/login')"
+      >
+        <i class="fas fa-sign-in-alt" style="color: #1976d2"></i>
+        <span style="color: #1976d2; font-weight: 700">Đăng nhập / Đăng ký</span>
+      </button>
+
+      <button
+        v-else
+        type="button"
+        class="drawer-item"
+        @click="handleLogout"
+      >
+        <i class="fas fa-sign-out-alt" style="color: #ef4444"></i>
+        <span>Đăng xuất ({{ currentUser?.name }})</span>
+      </button>
+
       <button type="button" class="drawer-item" @click="openGenresModal">
         <i class="fas fa-tags"></i>
         <span>Thể loại</span>
@@ -129,6 +149,7 @@
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { TYPE_OPTIONS, YEAR_OPTIONS } from '../api/kkphim';
+import { useLibraryStore } from '../utils/storage';
 
 defineProps({
   open: {
@@ -143,6 +164,7 @@ defineProps({
 
 const emit = defineEmits(['close', 'open-genres', 'open-filter']);
 const router = useRouter();
+const { currentUser, isAuthenticated, logout } = useLibraryStore();
 
 const openTypes = ref(true);
 const openCountries = ref(false);
@@ -164,5 +186,10 @@ function openGenresModal() {
 function openFilterModal() {
   emit('close');
   emit('open-filter');
+}
+
+function handleLogout() {
+  logout();
+  emit('close');
 }
 </script>

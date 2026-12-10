@@ -98,6 +98,27 @@
             {{ libraryCount > 99 ? '99+' : libraryCount }}
           </span>
         </router-link>
+
+        <router-link
+          v-if="isAuthenticated"
+          to="/profile"
+          class="header-profile-btn"
+          :title="`Hồ sơ: ${currentUser?.name}`"
+        >
+          <i :class="currentUser?.avatar || 'fas fa-user-astronaut'" style="color: #6366f1"></i>
+          <span class="header-profile-label">{{ currentUser?.name }}</span>
+        </router-link>
+
+        <router-link
+          v-else
+          to="/auth/login"
+          class="header-profile-btn"
+          style="background: #1976d2; color: #fff; border-color: #1976d2"
+          title="Đăng nhập / Đăng ký"
+        >
+          <span class="material-icons" style="font-size: 18px">login</span>
+          <span class="header-profile-label">Đăng nhập</span>
+        </router-link>
       </div>
     </div>
 
@@ -194,7 +215,7 @@ defineEmits(['toggle-drawer', 'open-genres', 'open-filter']);
 
 const router = useRouter();
 const route = useRoute();
-const { favorites, history } = useLibraryStore();
+const { currentUser, isAuthenticated, favorites, history } = useLibraryStore();
 
 const libraryCount = computed(() => favorites.value.length + history.value.length);
 
