@@ -2356,10 +2356,14 @@ select {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, transparent 25%, transparent 68%, rgba(0, 0, 0, 0.88) 100%);
+  background: transparent;
   opacity: 0;
-  transition: opacity 0.25s;
+  transition: opacity 0.25s, background 0.25s;
   pointer-events: none;
+}
+
+.hls-player-root.is-paused .hls-controls-overlay {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, transparent 25%, transparent 68%, rgba(0, 0, 0, 0.88) 100%);
 }
 
 .hls-player-root.controls-visible .hls-controls-overlay,
