@@ -25,8 +25,9 @@
         ref="videoRef"
         playsinline
         preload="auto"
-        @click="togglePlay"
-        @dblclick="toggleFullscreen"
+        @click="onVideoTap"
+        @dblclick="onVideoDblClick"
+        @touchend="onVideoTouchEnd"
         @play="onPlay"
         @pause="onPause"
         @canplay="isBuffering = false"
@@ -39,6 +40,28 @@
         @error="onNativeVideoError"
         @ended="$emit('ended')"
       ></video>
+
+      <!-- Double-tap seek indicator -->
+      <div
+        v-if="seekBadge.visible"
+        :style="{
+          position: 'absolute',
+          top: '50%',
+          left: seekBadge.side === 'left' ? '18%' : 'auto',
+          right: seekBadge.side === 'right' ? '18%' : 'auto',
+          transform: 'translateY(-50%)',
+          background: 'rgba(0, 0, 0, 0.72)',
+          color: '#fff',
+          padding: '10px 16px',
+          borderRadius: '999px',
+          fontWeight: '700',
+          fontSize: '0.95rem',
+          pointerEvents: 'none',
+          zIndex: 25
+        }"
+      >
+        {{ seekBadge.text }}
+      </div>
 
       <!-- Loading spinner -->
       <div
@@ -245,6 +268,14 @@
             <span class="material-icons" style="font-size: 18px">picture_in_picture_alt</span>
             Chuyển sang Embed dự phòng
           </button>
+          <button
+            type="button"
+            class="btn-outline-action"
+            @click="$emit('report-error')"
+          >
+            <span class="material-icons" style="font-size: 18px">flag</span>
+            Báo lỗi phim
+          </button>
         </div>
       </div>
 
@@ -403,7 +434,7 @@ const props = defineProps({
   introDuration: { type: Number, default: 90 }
 });
 
-const emit = defineEmits(['progress', 'ended', 'switch-mode', 'go-next']);
+const emit = defineEmits(['progress', 'ended', 'switch-mode', 'go-next', 'report-error']);
 
 const videoRef = ref(null);
 const playerRootRef = ref(null);
@@ -424,6 +455,10 @@ const isFullscreen = ref(false);
 const controlsVisible = ref(true);
 const showResumeModal = ref(false);
 const nextCardDismissed = ref(false);
+const seekBadge = reactive({ visible: false, side: 'left', text: '' });
+let seekBadgeTimer = null;
+let lastTapTime = 0;
+let lastTapSide = '';
 
 const toastState = reactive({
   visible: false,
@@ -608,11 +643,20 @@ function initHls() {
       }
     });
 
-    let fatalRecoveryCount = 0;
+    let fatalMediaRecoveryCount = 0;
+    let fatalNetworkRecoveryCount = 0;
     hlsInstance.on(Hls.Events.ERROR, (_, data) => {
       if (!data.fatal) return;
-      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && fatalRecoveryCount < 2) {
-        fatalRecoveryCount += 1;
+      if (data.type === Hls.ErrorTypes.NETWORK_ERROR && fatalNetworkRecoveryCount < 3) {
+        fatalNetworkRecoveryCount += 1;
+        isBuffering.value = true;
+        setTimeout(() => {
+          hlsInstance?.startLoad();
+        }, 1200 * fatalNetworkRecoveryCount);
+        return;
+      }
+      if (data.type === Hls.ErrorTypes.MEDIA_ERROR && fatalMediaRecoveryCount < 2) {
+        fatalMediaRecoveryCount += 1;
         hlsInstance.recoverMediaError();
         return;
       }
@@ -645,6 +689,58 @@ function initHls() {
     isBuffering.value = false;
     hlsError.value = 'Trình duyệt không hỗ trợ HLS. Vui lòng sử dụng Embed dự phòng.';
   }
+}
+
+function showSeekBadge(side, text) {
+  clearTimeout(seekBadgeTimer);
+  seekBadge.side = side;
+  seekBadge.text = text;
+  seekBadge.visible = true;
+  seekBadgeTimer = setTimeout(() => {
+    seekBadge.visible = false;
+  }, 750);
+}
+
+function onVideoTap() {
+  togglePlay();
+}
+
+function onVideoDblClick(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const relX = (e.clientX - rect.left) / rect.width;
+  if (relX < 0.3) {
+    seekRelative(-10);
+    showSeekBadge('left', '-10s');
+  } else if (relX > 0.7) {
+    seekRelative(10);
+    showSeekBadge('right', '+10s');
+  } else {
+    toggleFullscreen();
+  }
+}
+
+function onVideoTouchEnd(e) {
+  const touch = e.changedTouches?.[0];
+  const target = e.currentTarget;
+  if (!touch || !target) return;
+  const rect = target.getBoundingClientRect();
+  const relX = (touch.clientX - rect.left) / rect.width;
+  const side = relX < 0.35 ? 'left' : relX > 0.65 ? 'right' : 'center';
+  const now = Date.now();
+  if (now - lastTapTime < 280 && lastTapSide === side && side !== 'center') {
+    e.preventDefault();
+    if (side === 'left') {
+      seekRelative(-10);
+      showSeekBadge('left', '-10s');
+    } else {
+      seekRelative(10);
+      showSeekBadge('right', '+10s');
+    }
+    lastTapTime = 0;
+    return;
+  }
+  lastTapTime = now;
+  lastTapSide = side;
 }
 
 function togglePlay() {
@@ -737,8 +833,18 @@ async function toggleFullscreen() {
   try {
     if (!document.fullscreenElement) {
       await root.requestFullscreen();
+      if (window.innerWidth <= 900 && screen.orientation?.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
     } else {
       await document.exitFullscreen();
+      if (screen.orientation?.unlock) {
+        try {
+          screen.orientation.unlock();
+        } catch {
+          // ignore
+        }
+      }
     }
   } catch {
     // ignore fullscreen errors
@@ -860,10 +966,20 @@ watch(
   { flush: 'post' }
 );
 
+function handleOnlineReconnect() {
+  if (activeMode.value !== 'hls') return;
+  if (hlsError.value) {
+    initHls();
+  } else if (hlsInstance) {
+    hlsInstance.startLoad();
+  }
+}
+
 onMounted(() => {
   initHls();
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('keydown', onKeydown);
+  window.addEventListener('online', handleOnlineReconnect);
 });
 
 onBeforeUnmount(() => {
@@ -875,8 +991,10 @@ onBeforeUnmount(() => {
   }
   clearTimeout(controlsTimer);
   clearTimeout(toastTimer);
+  clearTimeout(seekBadgeTimer);
   destroyHls();
   document.removeEventListener('fullscreenchange', onFullscreenChange);
   document.removeEventListener('keydown', onKeydown);
+  window.removeEventListener('online', handleOnlineReconnect);
 });
 </script>

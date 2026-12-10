@@ -173,6 +173,43 @@
         <div v-else-if="results.length === 0" class="live-search-empty">
           <i class="fas fa-film fa-2x" style="opacity: 0.5"></i>
           <span>Không tìm thấy phim phù hợp với "{{ keyword.trim() }}"</span>
+          <span style="font-size: 0.8rem; color: #9ca3af">
+            Thử gõ từ khóa ngắn hơn, tên tiếng Anh hoặc khám phá nhanh:
+          </span>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 6px">
+            <router-link
+              to="/danh-sach/phim-moi-cap-nhat"
+              class="control-pill-btn"
+              style="text-decoration: none"
+              @click="closeLiveSearch"
+            >
+              Phim mới cập nhật
+            </router-link>
+            <router-link
+              to="/danh-sach/phim-bo"
+              class="control-pill-btn"
+              style="text-decoration: none"
+              @click="closeLiveSearch"
+            >
+              Phim bộ
+            </router-link>
+            <router-link
+              to="/danh-sach/phim-le"
+              class="control-pill-btn"
+              style="text-decoration: none"
+              @click="closeLiveSearch"
+            >
+              Phim lẻ
+            </router-link>
+            <router-link
+              to="/danh-sach/hoat-hinh"
+              class="control-pill-btn"
+              style="text-decoration: none"
+              @click="closeLiveSearch"
+            >
+              Hoạt hình
+            </router-link>
+          </div>
         </div>
 
         <div v-else class="results-grid">

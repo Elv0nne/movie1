@@ -212,13 +212,25 @@
               <strong style="font-size: 1.05rem">Danh sách tập phim</strong>
             </div>
 
-            <input
-              v-if="currentServerEpisodes.length > 16"
-              v-model="epSearch"
-              type="text"
-              class="ep-search-input"
-              placeholder="Tìm số tập..."
-            />
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+              <select
+                v-if="episodeChunks.length > 1 && !epSearch.trim()"
+                v-model.number="activeChunk"
+                class="chunk-select"
+                aria-label="Chọn khoảng tập"
+              >
+                <option v-for="(chunk, cIdx) in episodeChunks" :key="cIdx" :value="cIdx">
+                  {{ chunk.label }}
+                </option>
+              </select>
+              <input
+                v-if="currentServerEpisodes.length > 16"
+                v-model="epSearch"
+                type="text"
+                class="ep-search-input"
+                placeholder="Tìm số tập..."
+              />
+            </div>
           </div>
 
           <div class="team-tabs">
@@ -228,7 +240,7 @@
               type="button"
               class="team-tab"
               :class="{ active: idx === activeServerIndex }"
-              @click="activeServerIndex = idx"
+              @click="activeServerIndex = idx; activeChunk = 0"
             >
               <span>{{ srv.server_name }}</span>
               <span class="tab-count">{{ srv.server_data.length }}</span>
@@ -238,7 +250,7 @@
           <div class="episode-grid-section">
             <div class="episode-grid">
               <router-link
-                v-for="ep in filteredServerEpisodes"
+                v-for="ep in displayedEpisodes"
                 :key="ep.slug"
                 :to="{ path: `/xem/${movie.slug}/${ep.slug}`, query: { server: activeServerIndex } }"
                 class="episode-item"
@@ -325,7 +337,9 @@ const episodes = ref([]);
 const relatedMovies = ref([]);
 const loading = ref(true);
 const errorMsg = ref('');
+const CHUNK_SIZE = 50;
 const activeServerIndex = ref(0);
+const activeChunk = ref(0);
 const epSearch = ref('');
 const showTrailer = ref(false);
 const copied = ref(false);
@@ -356,6 +370,26 @@ const filteredServerEpisodes = computed(() => {
   return currentServerEpisodes.value.filter(
     (ep) => ep.name.toLowerCase().includes(q) || ep.slug.toLowerCase().includes(q)
   );
+});
+
+const episodeChunks = computed(() => {
+  const list = currentServerEpisodes.value;
+  const chunks = [];
+  for (let i = 0; i < list.length; i += CHUNK_SIZE) {
+    const start = i + 1;
+    const end = Math.min(i + CHUNK_SIZE, list.length);
+    chunks.push({
+      label: `Tập ${start} - ${end}`,
+      items: list.slice(i, i + CHUNK_SIZE)
+    });
+  }
+  return chunks;
+});
+
+const displayedEpisodes = computed(() => {
+  if (epSearch.value.trim()) return filteredServerEpisodes.value;
+  if (episodeChunks.value.length <= 1) return currentServerEpisodes.value;
+  return episodeChunks.value[activeChunk.value]?.items || currentServerEpisodes.value;
 });
 
 const ratingClass = computed(() => {

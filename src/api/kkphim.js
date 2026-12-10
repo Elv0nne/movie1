@@ -81,7 +81,7 @@ export function normalizeMovieItem(item, domain = IMAGE_CDN) {
     episode_current: item.episode_current || (item.type === 'single' ? 'Full' : ''),
     quality: item.quality || 'HD',
     lang: item.lang || 'Vietsub',
-    time: item.time || ''
+    time: /\d/.test(item.time || '') ? String(item.time).trim() : ''
   };
 }
 

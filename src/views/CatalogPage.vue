@@ -122,10 +122,21 @@
       <div v-else-if="items.length === 0" class="empty-state-box">
         <i class="fas fa-film fa-3x" style="opacity: 0.4"></i>
         <h3 style="margin: 0; color: #fff">Không tìm thấy phim phù hợp</h3>
-        <span>Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm khác.</span>
-        <button type="button" class="btn-outline-action" @click="resetAllFilters">
-          Đặt lại bộ lọc
-        </button>
+        <span>Thử thay đổi bộ lọc, bỏ dấu tiếng Việt hoặc chọn nhanh danh mục bên dưới.</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 6px">
+          <button type="button" class="btn-outline-action" @click="resetAllFilters">
+            Đặt lại bộ lọc
+          </button>
+          <router-link to="/danh-sach/phim-moi-cap-nhat" class="control-pill-btn" style="text-decoration: none">
+            Phim mới cập nhật
+          </router-link>
+          <router-link to="/danh-sach/phim-bo" class="control-pill-btn" style="text-decoration: none">
+            Phim bộ
+          </router-link>
+          <router-link to="/danh-sach/phim-le" class="control-pill-btn" style="text-decoration: none">
+            Phim lẻ
+          </router-link>
+        </div>
       </div>
 
       <!-- GRID -->

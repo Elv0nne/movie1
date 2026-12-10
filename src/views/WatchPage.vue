@@ -50,6 +50,7 @@
               @ended="onPlayerEnded"
               @switch-mode="setPlayerMode"
               @go-next="goToEpisode(nextEpisode)"
+              @report-error="openReportModal"
             />
             <div v-else class="empty-state-box" style="aspect-ratio: 16/9; justify-content: center">
               <span>Phim này hiện chưa có nguồn phát khả dụng.</span>
@@ -136,6 +137,27 @@
                   {{ favoriteActive ? 'bookmark' : 'bookmark_border' }}
                 </span>
                 <span>{{ favoriteActive ? 'Đã lưu' : 'Lưu phim' }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="control-pill-btn"
+                :class="{ active: shareCopied }"
+                @click="shareCurrentEpisode"
+              >
+                <span class="material-icons" style="font-size: 18px">
+                  {{ shareCopied ? 'check' : 'share' }}
+                </span>
+                <span>{{ shareCopied ? 'Đã chép link!' : 'Chia sẻ' }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="control-pill-btn"
+                @click="openReportModal"
+              >
+                <span class="material-icons" style="font-size: 18px">flag</span>
+                <span>Báo lỗi</span>
               </button>
 
               <!-- Player Settings Popover -->
@@ -354,6 +376,96 @@
         </aside>
       </div>
     </div>
+  <!-- Quick Report Error Modal -->
+  <div
+    v-if="reportModalOpen"
+    class="trailer-modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Báo lỗi tập phim"
+    @click.self="closeReportModal"
+  >
+    <div class="trailer-modal-dialog" style="max-width: 480px">
+      <div class="trailer-modal-head">
+        <span style="display: inline-flex; align-items: center; gap: 8px">
+          <span class="material-icons" style="color: #ef4444; font-size: 20px">flag</span>
+          Báo lỗi phát phim — {{ currentEpisode?.name || 'Tập hiện tại' }}
+        </span>
+        <button
+          type="button"
+          class="trailer-modal-close"
+          aria-label="Đóng"
+          @click="closeReportModal"
+        >
+          <span class="material-icons">close</span>
+        </button>
+      </div>
+      <div style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+        <div v-if="reportSubmitted" style="display: flex; flex-direction: column; gap: 12px; text-align: center; padding: 10px 0">
+          <span class="material-icons" style="font-size: 42px; color: #22c55e; margin: 0 auto">check_circle</span>
+          <p style="margin: 0; font-weight: 600; color: #fff">Cảm ơn bạn đã báo lỗi!</p>
+          <p style="margin: 0; font-size: 0.875rem; color: #9ca3af">
+            Hệ thống đã ghi nhận sự cố của <strong>{{ currentEpisode?.name }}</strong>. Trong lúc chờ xử lý, bạn có thể thử đổi Server khác hoặc chuyển sang chế độ Dự phòng (Embed).
+          </p>
+          <div style="display: flex; justify-content: center; gap: 10px; margin-top: 4px; flex-wrap: wrap">
+            <button
+              v-if="playerMode !== 'embed' && currentEpisode?.link_embed"
+              type="button"
+              class="btn-primary-gradient"
+              style="padding: 8px 16px; border-radius: 8px; border: none; color: #fff; font-weight: 600; cursor: pointer"
+              @click="setPlayerMode('embed'); closeReportModal()"
+            >
+              Chuyển chế độ Dự phòng
+            </button>
+            <button
+              type="button"
+              class="control-pill-btn"
+              @click="closeReportModal"
+            >
+              Đóng
+            </button>
+          </div>
+        </div>
+        <template v-else>
+          <div style="font-size: 0.85rem; color: #9ca3af">
+            Chọn vấn đề bạn đang gặp phải:
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+            <button
+              v-for="reason in reportReasons"
+              :key="reason"
+              type="button"
+              class="control-pill-btn"
+              :class="{ active: reportReason === reason }"
+              style="justify-content: center; text-align: center"
+              @click="reportReason = reason"
+            >
+              <span>{{ reason }}</span>
+            </button>
+          </div>
+          <textarea
+            v-model="reportNote"
+            rows="3"
+            placeholder="Mô tả thêm (tuỳ chọn: phút thứ mấy, thiết bị đang dùng...)"
+            style="width: 100%; border-radius: 8px; border: 1px solid #374151; background: #111827; color: #f3f4f6; padding: 10px 12px; font-size: 0.875rem; resize: vertical; outline: none"
+          ></textarea>
+          <div style="display: flex; justify-content: flex-end; gap: 10px">
+            <button type="button" class="control-pill-btn" @click="closeReportModal">
+              Hủy
+            </button>
+            <button
+              type="button"
+              class="btn-primary-gradient"
+              style="padding: 8px 18px; border-radius: 8px; border: none; color: #fff; font-weight: 600; cursor: pointer"
+              @click="submitReport"
+            >
+              Gửi báo lỗi
+            </button>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
   </div>
 </template>
 
@@ -389,6 +501,75 @@ const isExpanded = ref(false);
 const isCinemaMode = ref(false);
 const settingsOpen = ref(false);
 const settingsWrapRef = ref(null);
+const shareCopied = ref(false);
+let shareTimer = null;
+
+const reportReasons = [
+  'Không tải được video',
+  'Lag / Giật',
+  'Sai tập / Lỗi tiếng',
+  'Mất phụ đề'
+];
+const reportModalOpen = ref(false);
+const reportReason = ref(reportReasons[0]);
+const reportNote = ref('');
+const reportSubmitted = ref(false);
+
+function shareCurrentEpisode() {
+  const url = window.location.href;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).catch(() => {});
+  } else {
+    const input = document.createElement('input');
+    input.value = url;
+    document.body.appendChild(input);
+    input.select();
+    try {
+      document.execCommand('copy');
+    } catch {
+      // ignore
+    }
+    document.body.removeChild(input);
+  }
+  shareCopied.value = true;
+  if (shareTimer) clearTimeout(shareTimer);
+  shareTimer = setTimeout(() => {
+    shareCopied.value = false;
+  }, 2400);
+}
+
+function openReportModal() {
+  reportReason.value = reportReasons[0];
+  reportNote.value = '';
+  reportSubmitted.value = false;
+  reportModalOpen.value = true;
+}
+
+function closeReportModal() {
+  reportModalOpen.value = false;
+}
+
+function submitReport() {
+  try {
+    const key = 'kohavie_error_reports_v1';
+    const existing = JSON.parse(localStorage.getItem(key) || '[]');
+    existing.unshift({
+      movieSlug: movie.value?.slug || '',
+      movieName: movie.value?.name || '',
+      episodeSlug: currentEpisode.value?.slug || '',
+      episodeName: currentEpisode.value?.name || '',
+      serverIndex: activeServerIndex.value,
+      mode: playerMode.value,
+      reason: reportReason.value,
+      note: reportNote.value.trim(),
+      createdAt: new Date().toISOString()
+    });
+    localStorage.setItem(key, JSON.stringify(existing.slice(0, 30)));
+  } catch {
+    // ignore storage errors
+  }
+  reportSubmitted.value = true;
+}
 const playerMode = ref(prefs.value.preferredMode || 'hls');
 const autoNext = computed(() => prefs.value.autoNext !== false);
 const introDuration = computed(() => Number(prefs.value.introDuration || 90));
@@ -482,12 +663,20 @@ function toggleCinemaMode() {
   document.body.classList.toggle('cinema-mode', isCinemaMode.value);
 }
 
+function extractEpNumber(ep) {
+  const raw = `${ep?.slug || ''} ${ep?.name || ''}`;
+  const match = raw.match(/\d+/);
+  return match ? Number(match[0]) : null;
+}
+
 function switchServer(idx) {
   activeServerIndex.value = idx;
   activeChunk.value = 0;
   const targetList = episodes.value[idx]?.server_data || [];
+  const curNum = extractEpNumber(currentEpisode.value);
   const matching =
     targetList.find((e) => e.slug === currentEpisode.value?.slug) ||
+    (curNum !== null ? targetList.find((e) => extractEpNumber(e) === curNum) : null) ||
     targetList[currentEpisodeIdx.value] ||
     targetList[0];
   if (matching && movie.value) {
