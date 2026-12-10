@@ -17,9 +17,16 @@
                 justify-content: center;
                 font-size: 1.9rem;
                 color: #fff;
+                overflow: hidden;
               "
             >
-              <i :class="currentUser?.avatar || 'fas fa-user-astronaut'"></i>
+              <img
+                v-if="isImageAvatar(currentUser?.avatar)"
+                :src="currentUser.avatar"
+                :alt="currentUser?.name"
+                style="width: 100%; height: 100%; object-fit: cover"
+              />
+              <i v-else :class="currentUser?.avatar || 'fas fa-user-astronaut'"></i>
             </div>
             <button
               v-if="isAuthenticated"
@@ -259,24 +266,90 @@
     <div v-if="showAvatarModal" class="modal-backdrop" @click.self="showAvatarModal = false">
       <div class="modal-card" style="max-width: 480px">
         <div class="modal-header">
-          <strong>Chọn Avatar</strong>
+          <strong>Chọn / Tải lên Avatar</strong>
           <button type="button" class="control-pill-btn" @click="showAvatarModal = false">
             <span class="material-icons">close</span>
           </button>
         </div>
         <div class="modal-body">
+          <!-- Preview + Upload -->
+          <div
+            style="
+              display: flex;
+              align-items: center;
+              gap: 16px;
+              margin-bottom: 16px;
+              padding: 12px;
+              border-radius: 12px;
+              background: rgba(255, 255, 255, 0.04);
+              border: 1px solid rgba(255, 255, 255, 0.1);
+            "
+          >
+            <div
+              style="
+                width: 64px;
+                height: 64px;
+                border-radius: 50%;
+                border: 2px solid #00d4ff;
+                background: linear-gradient(135deg, #6366f1, #00d4ff);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 1.6rem;
+                color: #fff;
+                overflow: hidden;
+                flex-shrink: 0;
+              "
+            >
+              <img
+                v-if="isImageAvatar(selectedAvatar)"
+                :src="selectedAvatar"
+                alt="Avatar preview"
+                style="width: 100%; height: 100%; object-fit: cover"
+              />
+              <i v-else :class="selectedAvatar || 'fas fa-user-astronaut'"></i>
+            </div>
+
+            <div style="flex: 1">
+              <label
+                class="btn-outline-action"
+                style="height: 38px; font-size: 0.85rem; cursor: pointer; display: inline-flex"
+              >
+                <span class="material-icons" style="font-size: 18px">upload</span>
+                <span>Tải ảnh từ máy (tối đa 2MB)</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  style="display: none"
+                  @change="onAvatarFileChange"
+                />
+              </label>
+              <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 6px">
+                Hỗ trợ PNG, JPG, WEBP, GIF (tối đa 2MB)
+              </div>
+            </div>
+          </div>
+
+          <div
+            v-if="avatarError"
+            style="color: #fca5a5; font-size: 0.84rem; margin-bottom: 12px"
+          >
+            {{ avatarError }}
+          </div>
+
+          <div class="filter-label" style="margin-bottom: 8px">Hoặc chọn biểu tượng có sẵn</div>
           <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px">
             <button
               v-for="av in avatarPresets"
               :key="av"
               type="button"
               style="
-                height: 70px;
+                height: 66px;
                 border-radius: 12px;
                 border: 2px solid rgba(255, 255, 255, 0.14);
                 background: #252539;
                 color: #fff;
-                font-size: 1.8rem;
+                font-size: 1.7rem;
                 cursor: pointer;
               "
               :style="
@@ -284,7 +357,7 @@
                   ? { borderColor: '#00d4ff', background: 'rgba(0, 212, 255, 0.2)' }
                   : {}
               "
-              @click="selectedAvatar = av"
+              @click="selectedAvatar = av; avatarError = ''"
             >
               <i :class="av"></i>
             </button>
@@ -390,6 +463,7 @@ const showAvatarModal = ref(false);
 const showEditModal = ref(false);
 const showPasswordModal = ref(false);
 const selectedAvatar = ref('');
+const avatarError = ref('');
 const modalError = ref('');
 
 const editForm = reactive({ name: '', bio: '' });
@@ -442,17 +516,67 @@ function removeCurrentItem(slug) {
   else removeStatusItem(slug);
 }
 
+function isImageAvatar(av) {
+  return Boolean(av && (av.startsWith('data:image/') || av.startsWith('http')));
+}
+
 function openAvatarModal() {
+  avatarError.value = '';
   selectedAvatar.value = currentUser.value?.avatar || avatarPresets[0];
   showAvatarModal.value = true;
 }
 
+function onAvatarFileChange(e) {
+  avatarError.value = '';
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+
+  if (!file.type.startsWith('image/')) {
+    avatarError.value = 'Vui lòng chọn tệp hình ảnh hợp lệ.';
+    return;
+  }
+  const MAX_BYTES = 2 * 1024 * 1024;
+  if (file.size > MAX_BYTES) {
+    avatarError.value = 'Ảnh vượt quá giới hạn 2MB. Vui lòng chọn ảnh nhỏ hơn.';
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const rawDataUrl = String(reader.result || '');
+    if (file.type === 'image/gif' || file.type === 'image/svg+xml') {
+      selectedAvatar.value = rawDataUrl;
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 256;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      selectedAvatar.value = canvas.toDataURL('image/webp', 0.86);
+    };
+    img.onerror = () => {
+      selectedAvatar.value = rawDataUrl;
+    };
+    img.src = rawDataUrl;
+  };
+  reader.readAsDataURL(file);
+}
+
 async function saveAvatar() {
+  avatarError.value = '';
   try {
     await updateProfile({ name: currentUser.value.name, bio: currentUser.value.bio, avatar: selectedAvatar.value });
     showAvatarModal.value = false;
   } catch (err) {
-    modalError.value = err.message;
+    avatarError.value = err.message;
   }
 }
 

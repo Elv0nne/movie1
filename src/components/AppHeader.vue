@@ -105,7 +105,13 @@
           class="header-profile-btn"
           :title="`Hồ sơ: ${currentUser?.name}`"
         >
-          <i :class="currentUser?.avatar || 'fas fa-user-astronaut'" style="color: #6366f1"></i>
+          <img
+            v-if="isImageAvatar(currentUser?.avatar)"
+            :src="currentUser.avatar"
+            :alt="currentUser?.name"
+            style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover"
+          />
+          <i v-else :class="currentUser?.avatar || 'fas fa-user-astronaut'" style="color: #6366f1"></i>
           <span class="header-profile-label">{{ currentUser?.name }}</span>
         </router-link>
 
@@ -216,6 +222,10 @@ defineEmits(['toggle-drawer', 'open-genres', 'open-filter']);
 const router = useRouter();
 const route = useRoute();
 const { currentUser, isAuthenticated, favorites, history } = useLibraryStore();
+
+function isImageAvatar(av) {
+  return Boolean(av && (av.startsWith('data:image/') || av.startsWith('http')));
+}
 
 const libraryCount = computed(() => favorites.value.length + history.value.length);
 

@@ -1,5 +1,5 @@
 import { ref, computed } from 'vue';
-import { supabase } from '../api/supabase';
+import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../api/supabase';
 
 const PREFS_KEY = 'movie47_player_prefs_v1';
 const GUEST_FAVORITES_KEY = 'movie47_guest_favorites_v1';
@@ -335,12 +335,27 @@ export function useLibraryStore() {
       throw new Error('Mật khẩu phải có ít nhất 6 ký tự.');
     }
 
-    const { data, error } = await supabase.auth.signUp({
+    const fnRes = await fetch(`${SUPABASE_URL}/functions/v1/movie47-signup`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: SUPABASE_PUBLISHABLE_KEY
+      },
+      body: JSON.stringify({
+        name: cleanName,
+        email: cleanEmail,
+        password: cleanPassword
+      })
+    });
+
+    const fnData = await fnRes.json().catch(() => ({}));
+    if (!fnRes.ok) {
+      throw new Error(fnData?.error || 'Đăng ký thất bại.');
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: cleanEmail,
-      password: cleanPassword,
-      options: {
-        data: { display_name: cleanName }
-      }
+      password: cleanPassword
     });
 
     if (error) {
@@ -354,7 +369,7 @@ export function useLibraryStore() {
       return { user: currentUserState.value, needsEmailConfirm: false };
     }
 
-    return { user: data?.user || null, needsEmailConfirm: true };
+    return { user: data?.user || null, needsEmailConfirm: false };
   }
 
   async function login({ email, password }) {
