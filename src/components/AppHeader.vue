@@ -105,7 +105,7 @@
         <router-link
           to="/profile"
           class="header-profile-btn"
-          title="Tủ phim & Lịch sử xem"
+          title="Tủ phim đã lưu"
         >
           <span class="material-icons" style="font-size: 20px; color: #1976d2">bookmarks</span>
           <span class="header-profile-label">Tủ phim</span>
@@ -312,13 +312,13 @@ defineEmits(['toggle-drawer', 'open-genres', 'open-filter']);
 
 const router = useRouter();
 const route = useRoute();
-const { currentUser, isAuthenticated, favorites, history } = useLibraryStore();
+const { currentUser, isAuthenticated, favorites } = useLibraryStore();
 
 function isImageAvatar(av) {
   return Boolean(av && (av.startsWith('data:image/') || av.startsWith('http')));
 }
 
-const libraryCount = computed(() => favorites.value.length + history.value.length);
+const libraryCount = computed(() => favorites.value.length);
 
 const keyword = ref('');
 const showOverlay = ref(false);
