@@ -411,7 +411,7 @@
             <button
               v-if="playerMode !== 'embed' && currentEpisode?.link_embed"
               type="button"
-              class="btn-primary-gradient"
+              class="gradient-action-btn"
               style="padding: 8px 16px; border-radius: 8px; border: none; color: #fff; font-weight: 600; cursor: pointer"
               @click="setPlayerMode('embed'); closeReportModal()"
             >
@@ -455,7 +455,7 @@
             </button>
             <button
               type="button"
-              class="btn-primary-gradient"
+              class="gradient-action-btn"
               style="padding: 8px 18px; border-radius: 8px; border: none; color: #fff; font-weight: 600; cursor: pointer"
               @click="submitReport"
             >
@@ -486,7 +486,8 @@ const {
   getMovieProgress,
   getEpisodeTime,
   isEpisodeWatched,
-  updatePrefs
+  updatePrefs,
+  submitMovieReport
 } = useLibraryStore();
 
 const movie = ref(null);
@@ -549,26 +550,18 @@ function closeReportModal() {
   reportModalOpen.value = false;
 }
 
-function submitReport() {
-  try {
-    const key = 'kohavie_error_reports_v1';
-    const existing = JSON.parse(localStorage.getItem(key) || '[]');
-    existing.unshift({
-      movieSlug: movie.value?.slug || '',
-      movieName: movie.value?.name || '',
-      episodeSlug: currentEpisode.value?.slug || '',
-      episodeName: currentEpisode.value?.name || '',
-      serverIndex: activeServerIndex.value,
-      mode: playerMode.value,
-      reason: reportReason.value,
-      note: reportNote.value.trim(),
-      createdAt: new Date().toISOString()
-    });
-    localStorage.setItem(key, JSON.stringify(existing.slice(0, 30)));
-  } catch {
-    // ignore storage errors
-  }
+async function submitReport() {
   reportSubmitted.value = true;
+  await submitMovieReport({
+    movieSlug: movie.value?.slug || '',
+    movieName: movie.value?.name || '',
+    episodeSlug: currentEpisode.value?.slug || '',
+    episodeName: currentEpisode.value?.name || '',
+    serverIndex: activeServerIndex.value,
+    mode: playerMode.value,
+    reason: reportReason.value,
+    note: reportNote.value
+  });
 }
 const playerMode = ref(prefs.value.preferredMode || 'hls');
 const autoNext = computed(() => prefs.value.autoNext !== false);

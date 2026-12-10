@@ -608,6 +608,49 @@ export function useLibraryStore() {
     writeJson(PREFS_KEY, prefsState.value);
   }
 
+  async function submitMovieReport(payload) {
+    const entry = {
+      movieSlug: payload?.movieSlug || '',
+      movieName: payload?.movieName || '',
+      episodeSlug: payload?.episodeSlug || '',
+      episodeName: payload?.episodeName || '',
+      serverIndex: Number(payload?.serverIndex ?? 0),
+      mode: payload?.mode || 'hls',
+      reason: payload?.reason || '',
+      note: String(payload?.note || '').trim(),
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      const key = 'kohavie_error_reports_v1';
+      const existing = readJson(key, []);
+      existing.unshift(entry);
+      writeJson(key, existing.slice(0, 30));
+    } catch {
+      // ignore storage errors
+    }
+
+    try {
+      const { error } = await supabase.from('movie_reports').insert({
+        user_id: currentUserState.value?.id || null,
+        movie_slug: entry.movieSlug,
+        movie_name: entry.movieName,
+        episode_slug: entry.episodeSlug,
+        episode_name: entry.episodeName,
+        server_index: entry.serverIndex,
+        player_mode: entry.mode,
+        reason: entry.reason,
+        note: entry.note
+      });
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err?.message || 'network_error' };
+    }
+  }
+
   return {
     currentUser,
     isAuthenticated,
@@ -637,6 +680,7 @@ export function useLibraryStore() {
     removeHistoryItem,
     clearHistory,
     clearFavorites,
-    updatePrefs
+    updatePrefs,
+    submitMovieReport
   };
 }

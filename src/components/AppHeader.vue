@@ -32,6 +32,12 @@
           Thể loại
         </button>
         <button type="button" class="header-nav-pill" @click="$emit('open-filter')">
+          Quốc gia
+        </button>
+        <button type="button" class="header-nav-pill" @click="$emit('open-filter')">
+          Năm
+        </button>
+        <button type="button" class="header-nav-pill" @click="$emit('open-filter')">
           Bộ lọc
         </button>
       </nav>
@@ -74,6 +80,18 @@
       <div class="header-spacer"></div>
 
       <div class="header-actions">
+        <button
+          type="button"
+          class="header-icon-btn mobile-search-toggle"
+          title="Tìm kiếm phim"
+          aria-label="Mở thanh tìm kiếm"
+          @click="toggleMobileSearch"
+        >
+          <span class="material-icons" style="font-size: 21px">
+            {{ mobileSearchOpen ? 'close' : 'search' }}
+          </span>
+        </button>
+
         <button
           type="button"
           class="header-icon-btn"
@@ -126,6 +144,42 @@
           <span class="header-profile-label">Đăng nhập</span>
         </router-link>
       </div>
+    </div>
+
+    <!-- Mobile Expandable Full-Width Search Bar -->
+    <div v-if="mobileSearchOpen" class="mobile-search-bar">
+      <div class="header-search-box" style="flex: 1; min-width: 0; border-radius: 6px 0 0 6px">
+        <input
+          ref="mobileSearchInputRef"
+          v-model="keyword"
+          type="text"
+          class="header-search-input"
+          placeholder="Tìm kiếm tên phim..."
+          aria-label="Tìm kiếm phim trên di động"
+          @focus="onFocusSearch"
+          @keyup.enter="submitSearch"
+          @keyup.esc="closeMobileSearch"
+        />
+        <button
+          v-if="keyword"
+          type="button"
+          class="header-search-clear"
+          aria-label="Xóa từ khóa"
+          @click="clearSearch"
+        >
+          <span class="material-icons" style="font-size: 18px">close</span>
+        </button>
+      </div>
+      <button
+        type="button"
+        class="YL__toolbar-input-btn"
+        style="width: 44px; border-radius: 0 6px 6px 0"
+        aria-label="Tìm kiếm"
+        :disabled="!keyword.trim()"
+        @click="submitSearch"
+      >
+        <span class="material-icons" style="font-size: 20px">search</span>
+      </button>
     </div>
 
     <!-- Live Search Dropdown Overlay -->
@@ -242,7 +296,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { searchMovies, FALLBACK_POSTER } from '../api/kkphim';
 import { useLibraryStore } from '../utils/storage';
@@ -268,6 +322,8 @@ const libraryCount = computed(() => favorites.value.length + history.value.lengt
 
 const keyword = ref('');
 const showOverlay = ref(false);
+const mobileSearchOpen = ref(false);
+const mobileSearchInputRef = ref(null);
 const loading = ref(false);
 const errorMsg = ref('');
 const results = ref([]);
@@ -275,6 +331,22 @@ const searchContainerRef = ref(null);
 
 let debounceTimer = null;
 let abortCtrl = null;
+
+function toggleMobileSearch() {
+  mobileSearchOpen.value = !mobileSearchOpen.value;
+  if (mobileSearchOpen.value) {
+    nextTick(() => {
+      mobileSearchInputRef.value?.focus();
+    });
+  } else {
+    showOverlay.value = false;
+  }
+}
+
+function closeMobileSearch() {
+  mobileSearchOpen.value = false;
+  showOverlay.value = false;
+}
 
 function onFocusSearch() {
   if (keyword.value.trim().length > 0) {
@@ -296,11 +368,13 @@ function submitSearch() {
   const q = keyword.value.trim();
   if (!q) return;
   showOverlay.value = false;
+  mobileSearchOpen.value = false;
   router.push({ path: '/tim-kiem', query: { q, page: 1 } });
 }
 
 function goToMovie(slug) {
   showOverlay.value = false;
+  mobileSearchOpen.value = false;
   router.push(`/phim/${slug}`);
 }
 

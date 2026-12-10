@@ -421,7 +421,14 @@
 
 <script setup>
 import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue';
-import Hls from 'hls.js';
+
+let hlsModulePromise = null;
+function loadHlsClass() {
+  if (!hlsModulePromise) {
+    hlsModulePromise = import('hls.js').then((mod) => mod.default || mod);
+  }
+  return hlsModulePromise;
+}
 
 const props = defineProps({
   m3u8Url: { type: String, default: '' },
@@ -594,7 +601,10 @@ function onNativeVideoError() {
   hlsError.value = 'Trình duyệt không phát được luồng video này. Hãy chuyển sang Embed dự phòng.';
 }
 
-function initHls() {
+let hlsLoadToken = 0;
+
+async function initHls() {
+  const token = ++hlsLoadToken;
   destroyHls();
   isPlaying.value = false;
   isBuffering.value = false;
@@ -620,6 +630,20 @@ function initHls() {
   video.volume = volume.value;
   video.muted = isMuted.value;
   isBuffering.value = true;
+
+  let Hls;
+  try {
+    Hls = await loadHlsClass();
+  } catch {
+    if (token !== hlsLoadToken) return;
+    isBuffering.value = false;
+    hlsError.value = 'Không thể tải trình phát HLS. Vui lòng thử lại hoặc chuyển sang Embed dự phòng.';
+    return;
+  }
+
+  if (token !== hlsLoadToken || activeMode.value !== 'hls' || !videoRef.value) {
+    return;
+  }
 
   if (Hls.isSupported()) {
     hlsInstance = new Hls({
