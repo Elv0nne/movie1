@@ -2503,6 +2503,15 @@ select {
   .hls-volume-slider {
     display: none;
   }
+  .hls-controls-bottom {
+    padding: 8px 10px;
+  }
+  .hls-bar-group {
+    gap: 4px;
+  }
+  .hls-ctrl-btn {
+    padding: 4px;
+  }
 }
 
 /* Skip Intro / Outro Floating Group & Toast */

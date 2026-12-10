@@ -499,7 +499,9 @@ function confirmResume(resume) {
   showResumeModal.value = false;
   const video = videoRef.value;
   if (!video) return;
-  video.currentTime = resume ? props.resumeTime : 0;
+  const target = resume ? props.resumeTime : 0;
+  video.currentTime = target;
+  currentTime.value = target;
   video.play().catch(() => {});
 }
 function quickSkipIntroJump() {
@@ -600,7 +602,10 @@ function initHls() {
         label: lvl.height ? `${lvl.height}p` : `Mức ${index + 1}`
       }));
       video.playbackRate = playbackRate.value;
-      video.play().catch(() => {});
+      const willShowResume = props.resumeTime > 10 && !appliedResume;
+      if (!willShowResume && !showResumeModal.value) {
+        video.play().catch(() => {});
+      }
     });
 
     let fatalRecoveryCount = 0;
@@ -621,7 +626,10 @@ function initHls() {
       'canplay',
       () => {
         isBuffering.value = false;
-        video.play().catch(() => {});
+        const willShowResume = props.resumeTime > 10 && !appliedResume;
+        if (!willShowResume && !showResumeModal.value) {
+          video.play().catch(() => {});
+        }
       },
       { once: true }
     );
@@ -859,6 +867,12 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  if (videoRef.value && safeNum(videoRef.value.currentTime) > 0) {
+    emit('progress', {
+      currentTime: safeNum(videoRef.value.currentTime),
+      duration: safeNum(videoRef.value.duration)
+    });
+  }
   clearTimeout(controlsTimer);
   clearTimeout(toastTimer);
   destroyHls();
