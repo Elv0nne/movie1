@@ -3,19 +3,19 @@
     <div class="profile-container">
       <!-- PROFILE HEADER -->
       <div class="profile-header-card">
-        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+        <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap">
           <div style="position: relative; display: inline-block">
             <div
               style="
-                width: 74px;
-                height: 74px;
+                width: 92px;
+                height: 92px;
                 border-radius: 50%;
-                border: 3px solid rgba(0, 212, 255, 0.45);
+                border: 3px solid rgba(255, 255, 255, 0.25);
                 background: linear-gradient(135deg, #6366f1, #00d4ff);
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                font-size: 1.9rem;
+                font-size: 2.2rem;
                 color: #fff;
                 overflow: hidden;
               "
@@ -39,7 +39,7 @@
                 width: 28px;
                 height: 28px;
                 border-radius: 50%;
-                border: 2px solid #fff;
+                border: 2px solid #0f172a;
                 background: #1976d2;
                 color: #fff;
                 cursor: pointer;
@@ -49,147 +49,125 @@
               "
               @click="openAvatarModal"
             >
-              <span class="material-icons" style="font-size: 15px">edit</span>
+              <span class="material-icons" style="font-size: 14px">edit</span>
             </button>
           </div>
 
           <div>
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
-              <h1 style="margin: 0; font-size: 1.4rem; font-weight: 800; color: #fff">
-                {{ isAuthenticated ? currentUser.name : 'Khách (Chưa đăng nhập)' }}
-              </h1>
-              <span
-                v-if="isAuthenticated"
-                class="detail-chip cyan"
-                style="font-size: 0.72rem; padding: 2px 8px"
-              >
-                Thành viên
+            <h1 style="margin: 0; font-size: 1.55rem; font-weight: 800; color: #fff">
+              {{ isAuthenticated ? currentUser.name : 'Khách (Chưa đăng nhập)' }}
+            </h1>
+            <div style="margin-top: 3px; font-size: 0.85rem; color: #94a3b8">
+              @{{ isAuthenticated ? (currentUser.email?.split('@')[0] || 'member') : 'guest' }}
+            </div>
+            <div
+              style="margin-top: 6px; display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: #9ca3af"
+            >
+              <span class="material-icons" style="font-size: 15px">event</span>
+              <span>
+                {{
+                  isAuthenticated
+                    ? `Tham gia: ${formatJoinDate(currentUser.createdAt)}`
+                    : 'Đăng nhập để đồng bộ tủ phim & điểm DCC trên mọi thiết bị'
+                }}
               </span>
             </div>
-            <p v-if="isAuthenticated" style="margin: 3px 0 0; font-size: 0.84rem; color: #94a3b8">
-              {{ currentUser.email }} • Tham gia {{ formatDate(currentUser.createdAt) }}
-            </p>
-            <p style="margin: 5px 0 0; font-size: 0.88rem; color: rgba(255, 255, 255, 0.78)">
-              {{
-                isAuthenticated
-                  ? currentUser.bio || 'Thành viên yêu thích phim tại Movie47'
-                  : 'Đăng nhập hoặc đăng ký để lưu riêng tủ phim, trạng thái xem và lịch sử của bạn.'
-              }}
-            </p>
           </div>
         </div>
 
-        <div style="display: flex; gap: 8px; flex-wrap: wrap">
-          <template v-if="isAuthenticated">
-            <button type="button" class="btn-outline-action" @click="openEditProfile">
-              <span class="material-icons" style="font-size: 18px">manage_accounts</span>
-              <span>Sửa hồ sơ</span>
-            </button>
-            <button type="button" class="btn-outline-action" @click="openPasswordModal">
-              <span class="material-icons" style="font-size: 18px">lock</span>
-              <span>Đổi mật khẩu</span>
-            </button>
-            <button
-              type="button"
-              class="btn-outline-action"
-              style="border-color: rgba(239, 68, 68, 0.45); color: #fca5a5"
-              @click="handleLogout"
-            >
-              <span class="material-icons" style="font-size: 18px">logout</span>
-              <span>Đăng xuất</span>
-            </button>
-          </template>
-          <template v-else>
-            <router-link to="/auth/login" class="btn-primary-watch">
-              <span class="material-icons" style="font-size: 18px">login</span>
-              <span>Đăng nhập</span>
-            </router-link>
-            <router-link to="/auth/register" class="btn-outline-action">
-              <span class="material-icons" style="font-size: 18px">person_add</span>
-              <span>Đăng ký</span>
-            </router-link>
-          </template>
+        <div v-if="!isAuthenticated" style="display: flex; gap: 8px; flex-wrap: wrap">
+          <router-link to="/auth/login" class="btn-primary-watch">
+            <span class="material-icons" style="font-size: 18px">login</span>
+            <span>Đăng nhập</span>
+          </router-link>
+          <router-link to="/auth/register" class="btn-outline-action">
+            <span class="material-icons" style="font-size: 18px">person_add</span>
+            <span>Đăng ký</span>
+          </router-link>
         </div>
       </div>
 
-      <!-- STATS -->
-      <div class="profile-stats">
-        <div class="stat-card">
-          <div class="stat-value">{{ favorites.length }}</div>
-          <div class="stat-label">Phim yêu thích</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value">{{ history.length }}</div>
-          <div class="stat-label">Lịch sử đã xem</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value">{{ totalWatchedEpisodes }}</div>
-          <div class="stat-label">Tập đã xem</div>
-        </div>
-        <div
-          class="stat-card"
-          style="cursor: pointer"
-          :style="{ borderColor: currentRank.color + '55' }"
-          @click="activeTab = 'dcc'"
-        >
-          <div class="stat-value" :style="{ color: currentRank.color }">
-            {{ totalDcc }} <span style="font-size: 0.78rem">DCC</span>
+      <!-- STATS (4 BOXES) -->
+      <div class="profile-stats-panel">
+        <div class="profile-stats-grid">
+          <div class="stat-card">
+            <div class="stat-value">{{ totalUniqueMovies }}</div>
+            <div class="stat-label">TỔNG PHIM</div>
           </div>
-          <div class="stat-label" :style="{ color: currentRank.color }">
-            Cấp: {{ currentRank.name }}
+          <div class="stat-card">
+            <div class="stat-value">{{ getMoviesByStatus('completed').length }}</div>
+            <div class="stat-label">HOÀN THÀNH</div>
           </div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-value">{{ topGenre }}</div>
-          <div class="stat-label">Thể loại yêu thích</div>
+          <div class="stat-card">
+            <div class="stat-value">{{ getMoviesByStatus('watching').length }}</div>
+            <div class="stat-label">ĐANG XEM</div>
+          </div>
+          <div
+            class="stat-card"
+            style="cursor: pointer"
+            @click="activeTab = 'dcc'"
+          >
+            <div class="stat-value">{{ totalDcc }}</div>
+            <div class="stat-label">ĐIỂM DCC</div>
+          </div>
         </div>
       </div>
 
       <!-- TABS + SEARCH/SORT -->
       <div class="status-nav-card">
-        <div class="episode-tabs" style="overflow-x: auto">
+        <div class="profile-icon-tabs">
           <button
             type="button"
-            class="episode-tab-btn"
-            :class="{ active: activeTab === 'favorites' }"
-            @click="activeTab = 'favorites'"
-          >
-            <i class="fas fa-heart" style="margin-right: 5px"></i>
-            Yêu thích ({{ favorites.length }})
-          </button>
-          <button
-            type="button"
-            class="episode-tab-btn"
+            class="profile-icon-tab"
             :class="{ active: activeTab === 'history' }"
             @click="activeTab = 'history'"
           >
-            <i class="fas fa-history" style="margin-right: 5px"></i>
-            Lịch sử ({{ history.length }})
+            <span class="material-icons">history</span>
+            <span>LỊCH SỬ ({{ history.length }})</span>
+          </button>
+          <button
+            type="button"
+            class="profile-icon-tab"
+            :class="{ active: activeTab === 'favorites' }"
+            @click="activeTab = 'favorites'"
+          >
+            <span class="material-icons">favorite</span>
+            <span>YÊU THÍCH ({{ favorites.length }})</span>
           </button>
           <button
             v-for="st in watchStatuses"
             :key="st.key"
             type="button"
-            class="episode-tab-btn"
+            class="profile-icon-tab"
             :class="{ active: activeTab === st.key }"
             @click="activeTab = st.key"
           >
-            {{ st.label }} ({{ getMoviesByStatus(st.key).length }})
+            <span class="material-icons">{{ st.icon }}</span>
+            <span>{{ st.label.toUpperCase() }} ({{ getMoviesByStatus(st.key).length }})</span>
           </button>
           <button
             type="button"
-            class="episode-tab-btn"
+            class="profile-icon-tab"
             :class="{ active: activeTab === 'dcc' }"
             @click="activeTab = 'dcc'"
           >
-            <span class="material-icons" style="font-size: 16px; vertical-align: -3px; margin-right: 4px" :style="{ color: currentRank.color }">workspace_premium</span>
-            Cấp bậc ({{ totalDcc }} DCC)
+            <span class="material-icons">workspace_premium</span>
+            <span>ĐIỂM CÀY CUỐC</span>
+          </button>
+          <button
+            type="button"
+            class="profile-icon-tab"
+            :class="{ active: activeTab === 'settings' }"
+            @click="activeTab = 'settings'"
+          >
+            <span class="material-icons">settings</span>
+            <span>CÀI ĐẶT</span>
           </button>
         </div>
 
         <div
-          v-if="activeTab !== 'dcc'"
-          style="display: flex; gap: 8px; align-items: center; padding: 6px 0; flex-wrap: wrap"
+          v-if="activeTab !== 'dcc' && activeTab !== 'settings'"
+          style="display: flex; gap: 8px; align-items: center; padding: 10px 0 4px; flex-wrap: wrap"
         >
           <input
             v-model="searchQuery"
@@ -223,8 +201,40 @@
         </div>
       </div>
 
+      <!-- SETTINGS TAB -->
+      <div v-if="activeTab === 'settings'" class="profile-settings-grid">
+        <template v-if="isAuthenticated">
+          <div class="profile-settings-item" @click="openAvatarModal">
+            <span class="material-icons" style="font-size: 36px; color: #00d4ff">face</span>
+            <h4>Đổi ảnh đại diện</h4>
+            <p>Chọn biểu tượng hoặc tải ảnh từ máy (tối đa 2MB)</p>
+          </div>
+          <div class="profile-settings-item" @click="openEditProfile">
+            <span class="material-icons" style="font-size: 36px; color: #6366f1">manage_accounts</span>
+            <h4>Chỉnh sửa hồ sơ</h4>
+            <p>Cập nhật tên hiển thị và giới thiệu cá nhân</p>
+          </div>
+          <div class="profile-settings-item" @click="openPasswordModal">
+            <span class="material-icons" style="font-size: 36px; color: #f59e0b">lock</span>
+            <h4>Đổi mật khẩu</h4>
+            <p>Bảo vệ tài khoản của bạn với mật khẩu mới</p>
+          </div>
+          <div class="profile-settings-item" style="border-color: rgba(239, 68, 68, 0.35)" @click="handleLogout">
+            <span class="material-icons" style="font-size: 36px; color: #ef4444">logout</span>
+            <h4 style="color: #fca5a5">Đăng xuất</h4>
+            <p>Thoát tài khoản hiện tại trên thiết bị này</p>
+          </div>
+        </template>
+        <div v-else class="empty-state-box" style="grid-column: 1 / -1">
+          <span class="material-icons" style="font-size: 48px; opacity: 0.4">lock_person</span>
+          <h3 style="margin: 0; color: #fff">Bạn đang dùng chế độ Khách</h3>
+          <span>Đăng nhập để tùy chỉnh hồ sơ, đổi avatar và đồng bộ dữ liệu đám mây.</span>
+          <router-link to="/auth/login" class="gradient-action-btn">Đăng nhập ngay</router-link>
+        </div>
+      </div>
+
       <!-- DCC RANK TAB -->
-      <div v-if="activeTab === 'dcc'" class="dcc-grid">
+      <div v-else-if="activeTab === 'dcc'" class="dcc-grid">
         <div class="dcc-col">
           <div class="dcc-panel rank-card" style="text-align: center; padding: 28px 22px">
             <div
@@ -649,7 +659,9 @@ const avatarPresets = AVATAR_PRESETS;
 const dccRanks = DCC_RANKS;
 
 const activeTab = ref(
-  route.query.tab === 'history' || route.query.tab === 'dcc' ? route.query.tab : 'favorites'
+  route.query.tab === 'history' || route.query.tab === 'dcc' || route.query.tab === 'settings'
+    ? route.query.tab
+    : 'favorites'
 );
 const searchQuery = ref('');
 const sortBy = ref('recent');
@@ -672,12 +684,34 @@ watch(
       (tab === 'history' ||
         tab === 'favorites' ||
         tab === 'dcc' ||
+        tab === 'settings' ||
         watchStatuses.some((s) => s.key === tab))
     ) {
       activeTab.value = tab;
     }
   }
 );
+
+const totalUniqueMovies = computed(() => {
+  const set = new Set();
+  for (const m of [...favorites.value, ...history.value, ...statusList.value]) {
+    if (m?.slug) set.add(m.slug);
+  }
+  return set.size;
+});
+
+function formatJoinDate(iso) {
+  if (!iso) return 'Mới tham gia';
+  try {
+    const d = new Date(iso);
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = d.getMonth() + 1;
+    const yyyy = d.getFullYear();
+    return `${dd} Th${mm} ${yyyy}`;
+  } catch {
+    return 'Mới tham gia';
+  }
+}
 
 async function handleDailyCheckin() {
   if (!canDailyCheckin.value) return;

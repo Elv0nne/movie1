@@ -3583,3 +3583,122 @@ body.cinema-mode .player-section {
   font-weight: 600;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
+
+/* ================= PROFILE REDESIGN (ICON TABS & 4-STAT PANEL) ================= */
+.profile-stats-panel {
+  background: rgba(18, 22, 28, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 18px;
+}
+
+.profile-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .profile-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.profile-stats-grid .stat-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 16px 12px;
+  text-align: center;
+}
+
+.profile-stats-grid .stat-value {
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #00d4ff;
+}
+
+.profile-stats-grid .stat-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #9ca3af;
+  letter-spacing: 0.4px;
+  margin-top: 4px;
+}
+
+.profile-icon-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  overflow-x: auto;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding-bottom: 2px;
+}
+
+.profile-icon-tab {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 14px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: #9ca3af;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.profile-icon-tab .material-icons {
+  font-size: 20px;
+}
+
+.profile-icon-tab:hover {
+  color: #e5e7eb;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.profile-icon-tab.active {
+  color: #00d4ff;
+  border-bottom-color: #00d4ff;
+}
+
+.profile-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.profile-settings-item {
+  text-align: center;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 24px 16px;
+  transition: transform 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.profile-settings-item:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 212, 255, 0.4);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.profile-settings-item h4 {
+  margin: 10px 0 4px;
+  color: #fff;
+  font-size: 1rem;
+}
+
+.profile-settings-item p {
+  margin: 0;
+  color: #9ca3af;
+  font-size: 0.82rem;
+}
