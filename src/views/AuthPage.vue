@@ -19,7 +19,7 @@
         <div style="display: flex; align-items: center; gap: 10px">
           <i class="fas fa-play-circle" style="font-size: 1.7rem; color: #fff"></i>
           <div>
-            <div style="font-size: 1.2rem; font-weight: 800">Movie47 Tài khoản</div>
+            <div style="font-size: 1.2rem; font-weight: 800">Koha<span style="color: #ef4444">Vie</span> Tài khoản</div>
             <div style="font-size: 0.8rem; opacity: 0.88">
               Lưu tủ phim yêu thích & đồng bộ lịch sử xem
             </div>

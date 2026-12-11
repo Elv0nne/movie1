@@ -221,7 +221,7 @@ async function ensureProfileRow(user, fallbackName) {
       id: user.id,
       display_name: displayName,
       avatar: AVATAR_PRESETS[0],
-      bio: 'Thành viên yêu thích phim tại Movie47'
+      bio: 'Thành viên yêu thích phim tại KohaVie'
     })
     .select()
     .single();
@@ -231,7 +231,7 @@ async function ensureProfileRow(user, fallbackName) {
       id: user.id,
       display_name: displayName,
       avatar: AVATAR_PRESETS[0],
-      bio: 'Thành viên yêu thích phim tại Movie47',
+      bio: 'Thành viên yêu thích phim tại KohaVie',
       created_at: user.created_at
     };
   }

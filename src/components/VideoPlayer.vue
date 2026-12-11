@@ -579,7 +579,7 @@ function captureScreenshot() {
     const dataUrl = canvas.toDataURL('image/png');
     const a = document.createElement('a');
     a.href = dataUrl;
-    a.download = `Movie47_${formatTime(video.currentTime).replace(/:/g, '-')}.png`;
+    a.download = `KohaVie_${formatTime(video.currentTime).replace(/:/g, '-')}.png`;
     a.click();
     showToast('Đã chụp ảnh khung hình!', '', null, 2500);
   } catch {

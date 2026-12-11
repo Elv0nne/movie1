@@ -5,7 +5,7 @@
     <div class="drawer-header">
       <div style="display: flex; align-items: center; gap: 8px">
         <i class="fas fa-play-circle" style="color: #e53935; font-size: 22px"></i>
-        <strong style="font-size: 1.05rem; color: #1f2937">Movie47</strong>
+        <strong style="font-size: 1.05rem; color: #1f2937">Koha<span style="color: #e53935">Vie</span></strong>
       </div>
       <button type="button" class="close-btn" aria-label="Đóng menu" @click="$emit('close')">
         <i class="fas fa-times"></i>

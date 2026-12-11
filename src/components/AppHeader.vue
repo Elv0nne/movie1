@@ -10,9 +10,9 @@
         <span class="material-icons">{{ drawerOpen ? 'close' : 'menu' }}</span>
       </button>
 
-      <router-link to="/" class="header-brand" title="Movie47 - Trang chủ">
+      <router-link to="/" class="header-brand" title="KohaVie - Trang chủ">
         <i class="fas fa-play-circle header-brand-icon"></i>
-        <span class="header-brand-text">Movie<span>47</span></span>
+        <span class="header-brand-text">Koha<span>Vie</span></span>
       </router-link>
 
       <nav class="header-nav-links" aria-label="Danh mục chính">

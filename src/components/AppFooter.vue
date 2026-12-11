@@ -6,7 +6,7 @@
         <div>
           <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px">
             <i class="fas fa-play-circle" style="color: #e53935; font-size: 24px"></i>
-            <span style="font-size: 1.35rem; font-weight: 800; color: #fff">Movie47</span>
+            <span style="font-size: 1.35rem; font-weight: 800; color: #fff">Koha<span style="color: #e53935">Vie</span></span>
           </div>
           <p style="color: #94a3b8; font-size: 0.875rem; line-height: 1.6; margin: 0">
             Nền tảng xem phim trực tuyến chất lượng cao miễn phí với kho phim bộ, phim lẻ, hoạt hình và TV Shows cập nhật liên tục Vietsub, Thuyết Minh, Lồng Tiếng.
@@ -47,7 +47,7 @@
       </div>
 
       <div class="footer-bottom">
-        © {{ new Date().getFullYear() }} Movie47 — Xem phim trực tuyến chất lượng cao, trình phát HLS mượt mà, không quảng cáo.
+        © {{ new Date().getFullYear() }} KohaVie — Xem phim trực tuyến chất lượng cao, trình phát HLS mượt mà, không quảng cáo.
       </div>
     </div>
   </footer>
