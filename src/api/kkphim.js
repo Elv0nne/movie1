@@ -119,31 +119,49 @@ async function fetchJson(path, { signal, useCache = true } = {}) {
 const BLOCKED_CATEGORY_SLUGS = new Set([
   'phim-18',
   '18-cong',
+  '18+',
   'nguoi-lon',
+  'phim-nguoi-lon',
   'adult',
   'nsfw',
   'hentai',
-  'ecchi-18'
+  'ecchi-18',
+  'phim-cap-3',
+  'cap-3',
+  'jav',
+  'erotic',
+  'sex',
+  'porn',
+  'xxx'
 ]);
 
-function isBlockedCategory(cat) {
+const BLOCKED_ADULT_REGEX =
+  /(?:^|[\s\-_([/])(?:18\+|18-cong|phim[\s-]*18|c18|r18|hentai|nsfw|jav|xxx|porn|erotic|phim[\s-]*sex|người\s*lớn|nguoi[\s-]*lon|cấp\s*3|cap[\s-]*3)(?:$|[\s\-_)\]/,.!?])/i;
+
+export function isBlockedCategory(cat) {
   if (!cat) return false;
   const slug = String(cat.slug || '').trim().toLowerCase();
   const name = String(cat.name || '').trim().toLowerCase();
-  if (BLOCKED_CATEGORY_SLUGS.has(slug)) return true;
-  if (/(?:^|\b)18\+(?:\b|$)|phim-18|người lớn|nguoi-lon|hentai|nsfw/.test(slug + ' ' + name)) {
-    return true;
-  }
+  if (BLOCKED_CATEGORY_SLUGS.has(slug) || BLOCKED_CATEGORY_SLUGS.has(name)) return true;
+  if (BLOCKED_ADULT_REGEX.test(`${slug} ${name}`)) return true;
   return false;
 }
 
-function isBlockedMovie(movie) {
+export function isBlockedSearchQuery(keyword) {
+  const q = String(keyword || '').trim().toLowerCase();
+  if (!q) return false;
+  if (BLOCKED_CATEGORY_SLUGS.has(q)) return true;
+  if (BLOCKED_ADULT_REGEX.test(q)) return true;
+  return false;
+}
+
+export function isBlockedMovie(movie) {
   if (!movie) return false;
   if (Array.isArray(movie.category) && movie.category.some((c) => isBlockedCategory(c))) {
     return true;
   }
-  const slug = String(movie.slug || '').toLowerCase();
-  if (/(?:^|-)18(?:-|$)|phim-18|hentai/.test(slug)) return true;
+  const text = `${movie.slug || ''} ${movie.name || ''} ${movie.origin_name || ''}`;
+  if (BLOCKED_ADULT_REGEX.test(text)) return true;
   return false;
 }
 
@@ -221,7 +239,7 @@ export async function getNewUpdates(page = 1, options = {}) {
 }
 
 export async function getMovieList(typeList = 'phim-bo', params = {}, options = {}) {
-  if (isBlockedCategory({ slug: params.category })) {
+  if (isBlockedCategory({ slug: typeList }) || isBlockedCategory({ slug: params.category })) {
     return emptyBlockedResponse();
   }
   if (typeList === 'phim-moi-cap-nhat') {
@@ -246,7 +264,7 @@ export async function getMovieList(typeList = 'phim-bo', params = {}, options = 
 }
 
 export async function searchMovies(keyword, params = {}, options = {}) {
-  if (isBlockedCategory({ slug: params.category })) {
+  if (isBlockedSearchQuery(keyword) || isBlockedCategory({ slug: params.category })) {
     return emptyBlockedResponse();
   }
   const q = (keyword || '').trim();
@@ -302,6 +320,9 @@ export async function getMoviesByCategory(slug, params = {}, options = {}) {
 }
 
 export async function getMoviesByCountry(slug, params = {}, options = {}) {
+  if (isBlockedCategory({ slug: params.category })) {
+    return emptyBlockedResponse();
+  }
   const query = buildQuery({
     page: params.page || 1,
     sort_field: params.sort_field || 'modified.time',
@@ -316,6 +337,9 @@ export async function getMoviesByCountry(slug, params = {}, options = {}) {
 }
 
 export async function getMoviesByYear(year, params = {}, options = {}) {
+  if (isBlockedCategory({ slug: params.category })) {
+    return emptyBlockedResponse();
+  }
   const query = buildQuery({
     page: params.page || 1,
     sort_field: params.sort_field || 'modified.time',

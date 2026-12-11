@@ -1,5 +1,6 @@
 import { ref, computed } from 'vue';
 import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../api/supabase';
+import { isBlockedMovie } from '../api/kkphim';
 
 const PREFS_KEY = 'movie47_player_prefs_v1';
 const GUEST_FAVORITES_KEY = 'movie47_guest_favorites_v1';
@@ -82,9 +83,9 @@ const currentUserState = ref(null);
 const authInitialized = ref(false);
 const syncingCloud = ref(false);
 
-const favoritesState = ref(readJson(GUEST_FAVORITES_KEY, []));
-const historyState = ref(readJson(GUEST_HISTORY_KEY, []));
-const statusListState = ref(readJson(GUEST_STATUSES_KEY, []));
+const favoritesState = ref(readJson(GUEST_FAVORITES_KEY, []).filter((m) => !isBlockedMovie(m)));
+const historyState = ref(readJson(GUEST_HISTORY_KEY, []).filter((m) => !isBlockedMovie(m)));
+const statusListState = ref(readJson(GUEST_STATUSES_KEY, []).filter((m) => !isBlockedMovie(m)));
 const guestDccInitial = readJson(GUEST_DCC_KEY, {
   totalDcc: 0,
   transactions: [],
@@ -600,7 +601,7 @@ export function useLibraryStore() {
   }
 
   function toggleFavorite(movie) {
-    if (!movie?.slug) return false;
+    if (!movie?.slug || isBlockedMovie(movie)) return false;
     const idx = favoritesState.value.findIndex((m) => m.slug === movie.slug);
     let added = false;
     if (idx !== -1) {
@@ -628,7 +629,7 @@ export function useLibraryStore() {
   }
 
   function setMovieStatus(movie, status) {
-    if (!movie?.slug) return;
+    if (!movie?.slug || isBlockedMovie(movie)) return;
     statusListState.value = statusListState.value.filter((m) => m.slug !== movie.slug);
     if (status) {
       statusListState.value.unshift({
@@ -660,7 +661,7 @@ export function useLibraryStore() {
     duration = 0,
     watchedBuckets = []
   }) {
-    if (!movie?.slug || !episode?.slug) return;
+    if (!movie?.slug || !episode?.slug || isBlockedMovie(movie)) return;
     const idx = historyState.value.findIndex((item) => item.slug === movie.slug);
     const existing = idx !== -1 ? historyState.value[idx] : null;
     const watchedEpisodes = new Set(existing?.watchedEpisodes || []);
